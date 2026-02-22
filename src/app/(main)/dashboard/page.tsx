@@ -3,16 +3,16 @@
 import { useMemo } from 'react';
 import { useCollection } from '@/firebase';
 import { useStudent } from '@/hooks/use-student';
-import { collection, query } from 'firebase/firestore';
+import { collection, query, doc } from 'firebase/firestore';
 import type { Subject, Chapter } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
-import { BookCopy, CheckCircle, ListTodo, AlertTriangle, BookOpen, Sigma } from 'lucide-react';
+import { BookCopy, CheckCircle, BookOpen, Sigma, Sparkles } from 'lucide-react';
 import Spinner from '@/components/Spinner';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { useFirestore } from '@/firebase/provider';
-
+import { useFirestore, useDoc } from '@/firebase';
+import { format } from 'date-fns';
 
 function StatCard({ title, value, icon: Icon, description }: { title: string, value: string | number, icon: React.ElementType, description?: string }) {
     return (
@@ -52,37 +52,19 @@ export default function DashboardPage() {
     overallProgress,
     totalChapters,
     remainingChapters,
-    weakestSubject,
     totalSubjects,
   } = useMemo(() => {
     if (!subjects || !chapters) {
-      return { overallProgress: 0, totalChapters: 0, completedChapters: 0, remainingChapters: 0, weakestSubject: 'N/A', totalSubjects: 0 };
+      return { overallProgress: 0, totalChapters: 0, remainingChapters: 0, totalSubjects: 0 };
     }
 
     const total = chapters.length;
     const completed = chapters.filter(c => c.status === 'Completed').length;
     
-    let weakSub = 'N/A';
-    let minProgress = 101;
-
-    subjects.forEach(subject => {
-        const subjectChapters = chapters.filter(c => c.subjectId === subject.id);
-        if (subjectChapters.length > 0) {
-            const completedSubjectChapters = subjectChapters.filter(c => c.status === 'Completed').length;
-            const progress = (completedSubjectChapters / subjectChapters.length) * 100;
-            if (progress < minProgress) {
-                minProgress = progress;
-                weakSub = subject.name;
-            }
-        }
-    });
-
     return {
       overallProgress: total > 0 ? (completed / total) * 100 : 0,
       totalChapters: total,
-      completedChapters: completed,
       remainingChapters: total - completed,
-      weakestSubject: total > 0 ? weakSub : 'N/A',
       totalSubjects: subjects.length,
     };
   }, [subjects, chapters]);
@@ -128,7 +110,7 @@ export default function DashboardPage() {
         <StatCard title="Total Subjects" value={totalSubjects} icon={BookCopy} />
         <StatCard title="Total Topics" value={totalChapters} icon={BookOpen} />
         <StatCard title="Completion Rate" value={`${overallProgress.toFixed(0)}%`} icon={CheckCircle}/>
-        <StatCard title="Pending Tasks" value={remainingChapters} icon={ListTodo} />
+        <StatCard title="Pending Topics" value={remainingChapters} icon={BookOpen} />
       </div>
       
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
