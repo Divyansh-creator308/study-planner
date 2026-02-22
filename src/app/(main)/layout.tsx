@@ -6,6 +6,7 @@ import {
   BookText,
   Menu,
   Settings,
+  CalendarDays,
 } from 'lucide-react';
 import { useStudent } from '@/hooks/use-student';
 import { Logo } from '@/components/Logo';
@@ -22,6 +23,7 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 const navItems = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { href: '/subjects', icon: BookText, label: 'Subjects' },
+  { href: '/schedule', icon: CalendarDays, label: 'AI Schedule' },
 ];
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {

@@ -248,7 +248,6 @@ export default function SubjectsPage() {
     
     const { data: chapters, isLoading: chaptersLoading } = useCollection<Chapter>(chaptersQuery);
     
-    // Set first subject as active by default
     useEffect(() => {
         if (!activeSubjectId && subjects && subjects.length > 0) {
             setActiveSubjectId(subjects[0].id);
@@ -260,7 +259,6 @@ export default function SubjectsPage() {
         if (!chapters || !activeSubject) return { progress: 0, inProgressCount: 0, notStartedCount: 0, coveragePhase: 'Foundation' };
         const completed = chapters.filter(c => c.status === 'Completed').length;
         const inProgress = chapters.filter(c => c.status === 'In Progress').length;
-        const notStarted = chapters.filter(c => c.status === 'Not Started').length;
         const total = chapters.length;
         const prog = total > 0 ? (completed / total) * 100 : 0;
         let phase:string = 'Foundation';
@@ -268,14 +266,16 @@ export default function SubjectsPage() {
         else if (prog > 60) phase = 'Strong';
         else if (prog > 25) phase = 'Developing';
 
-        return { progress: prog, inProgressCount: inProgress, notStartedCount: notStarted, coveragePhase: phase };
+        return { progress: prog, inProgressCount: inProgress, notStartedCount: chapters.length - completed - inProgress, coveragePhase: phase };
     }, [chapters, activeSubject]);
 
     const filteredChapters = useMemo(() => {
         if (!chapters) return [];
-        if (filter === 'All') return chapters;
-        if (filter === 'High Priority') return chapters.filter(c => c.priority === 'High' && c.status !== 'Completed');
-        return chapters.filter(c => c.status === filter);
+        let sortedChapters = [...chapters].sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis());
+
+        if (filter === 'All') return sortedChapters;
+        if (filter === 'High Priority') return sortedChapters.filter(c => c.priority === 'High' && c.status !== 'Completed');
+        return sortedChapters.filter(c => c.status === filter);
     }, [chapters, filter]);
 
     const handleUpdateChapter = async (chapterId: string, data: Partial<Chapter>) => {

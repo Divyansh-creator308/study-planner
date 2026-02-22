@@ -6,7 +6,7 @@ import { useStudent } from '@/hooks/use-student';
 import { collection, query } from 'firebase/firestore';
 import type { Subject, Chapter } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
 import { Book, CheckCircle, ListTodo, AlertTriangle, BookCopy, Sigma } from 'lucide-react';
 import Spinner from '@/components/Spinner';
 import Link from 'next/link';
@@ -51,7 +51,6 @@ export default function DashboardPage() {
   const {
     overallProgress,
     totalChapters,
-    completedChapters,
     remainingChapters,
     weakestSubject,
     totalSubjects,
@@ -102,6 +101,18 @@ export default function DashboardPage() {
       { name: 'Completed', value: overallProgress },
       { name: 'Remaining', value: 100 - overallProgress },
   ], [overallProgress]);
+
+  const chapterStatusDistribution = useMemo(() => {
+    if (!chapters) return [];
+    const completed = chapters.filter(c => c.status === 'Completed').length;
+    const inProgress = chapters.filter(c => c.status === 'In Progress').length;
+    const notStarted = chapters.filter(c => c.status === 'Not Started').length;
+    return [
+      { name: 'Completed', value: completed, fill: 'hsl(var(--chart-2))' },
+      { name: 'In Progress', value: inProgress, fill: 'hsl(var(--chart-3))' },
+      { name: 'Not Started', value: notStarted, fill: 'hsl(var(--muted))' },
+    ];
+  }, [chapters]);
   
 
   if (loading) {
@@ -174,15 +185,36 @@ export default function DashboardPage() {
           <CardHeader className="flex flex-row items-start justify-between">
             <div>
                 <CardTitle>Analytics</CardTitle>
-                <CardDescription>Your study trends and insights.</CardDescription>
+                <CardDescription>Chapter Status Distribution</CardDescription>
             </div>
           </CardHeader>
           <CardContent>
-            <div className="flex flex-col items-center justify-center text-center text-muted-foreground h-[250px]">
-                <Sigma className="h-12 w-12 mb-4"/>
-                <p className="font-medium">Analytics Coming Soon</p>
-                <p className="text-sm">Track weekly hours, completion trends, and more.</p>
-            </div>
+             {(chapters?.length || 0) > 0 ? (
+                 <ResponsiveContainer width="100%" height={250}>
+                    <PieChart>
+                        <Pie data={chapterStatusDistribution} dataKey="value" nameKey="name" cx="50%" cy="50%" outerRadius={80} label>
+                          {chapterStatusDistribution.map((entry, index) => (
+                            <Cell key={`cell-${index}`} fill={entry.fill} />
+                          ))}
+                        </Pie>
+                        <Tooltip
+                            cursor={{fill: 'hsl(var(--secondary))'}}
+                            contentStyle={{
+                                background: "hsl(var(--background))",
+                                border: "1px solid hsl(var(--border))",
+                                borderRadius: "var(--radius)",
+                            }}
+                        />
+                        <Legend iconType="circle" />
+                    </PieChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex flex-col items-center justify-center text-center text-muted-foreground h-[250px]">
+                    <Sigma className="h-12 w-12 mb-4"/>
+                    <p className="font-medium">No data for analytics</p>
+                    <p className="text-sm">Start completing chapters to see insights.</p>
+                </div>
+              )}
           </CardContent>
         </Card>
       </div>
