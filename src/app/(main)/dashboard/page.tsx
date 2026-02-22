@@ -16,7 +16,7 @@ import { format } from 'date-fns';
 
 function StatCard({ title, value, icon: Icon, description }: { title: string, value: string | number, icon: React.ElementType, description?: string }) {
     return (
-        <Card className="transition-shadow hover:shadow-lg">
+        <Card>
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">{title}</CardTitle>
                 <Icon className="h-5 w-5 text-muted-foreground" />
@@ -114,7 +114,7 @@ export default function DashboardPage() {
       </div>
       
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
-        <Card className="lg:col-span-3 transition-shadow hover:shadow-lg">
+        <Card className="lg:col-span-3">
             <CardHeader>
                 <CardTitle>Study Progress</CardTitle>
                 <CardDescription>Your progress across different subjects.</CardDescription>
@@ -170,7 +170,7 @@ export default function DashboardPage() {
             </CardContent>
         </Card>
         
-        <Card className="lg:col-span-2 transition-shadow hover:shadow-lg">
+        <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Analytics</CardTitle>
             <CardDescription>Chapter Status Distribution</CardDescription>

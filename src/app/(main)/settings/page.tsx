@@ -11,6 +11,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { useToast } from '@/hooks/use-toast';
 import Spinner from '@/components/Spinner';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
+import { User, Trash2 } from 'lucide-react';
 
 export default function SettingsPage() {
   const { student, updateStudent, logout } = useStudent();
@@ -60,6 +61,10 @@ export default function SettingsPage() {
         // Delete all subjects
         const subjectsSnapshot = await getDocs(query(collection(firestore, 'students', student.id, 'subjects')));
         subjectsSnapshot.forEach(subjectDoc => batch.delete(subjectDoc.ref));
+        
+        // Delete schedule
+        const scheduleRef = doc(firestore, 'students', student.id, 'schedules', 'active');
+        batch.delete(scheduleRef);
 
         // Delete student document
         const studentRef = doc(firestore, 'students', student.id);
@@ -81,77 +86,87 @@ export default function SettingsPage() {
 
 
   return (
-    <div className="space-y-6 max-w-2xl mx-auto">
-      <Card>
-        <CardHeader>
-          <CardTitle>Profile Settings</CardTitle>
-          <CardDescription>Manage your personal information. This is how your name appears in the app.</CardDescription>
-        </CardHeader>
-        <form onSubmit={handleSave}>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="name">Full Name</Label>
-              <Input
-                id="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Your name"
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="studentId">Student ID</Label>
-              <Input id="studentId" value={student?.id || ''} disabled />
-            </div>
-          </CardContent>
-          <CardFooter className="border-t px-6 py-4">
-            <Button type="submit" disabled={isSaving || name === student?.name}>
-              {isSaving && <Spinner className="mr-2 h-4 w-4" />}
-              Save Changes
-            </Button>
-          </CardFooter>
-        </form>
-      </Card>
+    <div className="mx-auto grid w-full max-w-4xl gap-6">
+      <div className="grid gap-4">
+          <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+          <p className="text-muted-foreground">Manage your account settings and preferences.</p>
+      </div>
 
-      <Card className="border-destructive">
-        <CardHeader>
-          <CardTitle>Danger Zone</CardTitle>
-          <CardDescription>This action is permanent and cannot be undone.</CardDescription>
-        </CardHeader>
-        <CardContent>
-            <div className="flex justify-between items-center">
-                <div>
-                    <p className="font-medium">Delete All Data</p>
-                    <p className="text-sm text-muted-foreground">Erase all your subjects, chapters, and profile information.</p>
-                </div>
-                <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                    <Button variant="destructive" disabled={isDeleting}>
-                        {isDeleting && <Spinner className="mr-2 h-4 w-4" />}
-                        Delete Account
-                    </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                        This action will permanently delete all your data. This cannot be undone.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction
-                        onClick={handleDeleteData}
-                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                        disabled={isDeleting}
-                        >
-                        Yes, delete everything
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                    </AlertDialogContent>
-                </AlertDialog>
+      <div className="grid gap-12">
+        {/* Profile Section */}
+        <div className="grid gap-4">
+            <div className="flex items-center gap-3">
+                <User className="h-6 w-6" />
+                <h2 className="text-xl font-semibold">Profile</h2>
             </div>
-        </CardContent>
-      </Card>
+            <Card>
+                <form onSubmit={handleSave}>
+                    <CardHeader>
+                        <CardTitle className="text-lg">Personal Information</CardTitle>
+                        <CardDescription>Update your name as it appears in the app.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="space-y-2">
+                            <Label htmlFor="name">Full Name</Label>
+                            <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
+                        </div>
+                        <div className="space-y-2">
+                            <Label htmlFor="studentId">Student ID</Label>
+                            <Input id="studentId" value={student?.id || ''} disabled />
+                        </div>
+                    </CardContent>
+                    <CardFooter className="border-t px-6 py-4">
+                        <Button type="submit" disabled={isSaving || name === student?.name}>
+                            {isSaving && <Spinner className="mr-2 h-4 w-4" />}
+                            Save Changes
+                        </Button>
+                    </CardFooter>
+                </form>
+            </Card>
+        </div>
+
+        {/* Danger Zone Section */}
+        <div className="grid gap-4">
+            <div className="flex items-center gap-3">
+                <Trash2 className="h-6 w-6 text-destructive" />
+                <h2 className="text-xl font-semibold text-destructive">Danger Zone</h2>
+            </div>
+            <Card className="border-destructive">
+                 <CardHeader>
+                    <CardTitle className="text-lg">Delete Account</CardTitle>
+                    <CardDescription>Permanently delete your account and all associated data. This action cannot be undone.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                            <Button variant="destructive" disabled={isDeleting}>
+                                {isDeleting && <Spinner className="mr-2 h-4 w-4" />}
+                                Delete All Data
+                            </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                This action will permanently delete your account, subjects, and all study progress. This data cannot be recovered.
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction
+                                    onClick={handleDeleteData}
+                                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                    disabled={isDeleting}
+                                >
+                                Yes, delete everything
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
+                </CardContent>
+            </Card>
+        </div>
+      </div>
     </div>
   );
 }
