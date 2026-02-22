@@ -34,9 +34,10 @@
         "properties": {
             "task": {"type": "string"},
             "deadline": {"type": "string", "format": "date-time"}, "completed": {"type": "boolean"},
-            "createdAt": {"type": "string", "format": "date-time"}
+            "createdAt": {"type": "string", "format": "date-time"},
+            "priority": {"type": "string", "enum": ["Low", "Medium", "High"]}
         },
-        "required": ["task", "deadline", "completed", "createdAt"]
+        "required": ["task", "deadline", "completed", "createdAt", "priority"]
     },
     "StudySchedule": {
         "title": "Study Schedule", "type": "object",

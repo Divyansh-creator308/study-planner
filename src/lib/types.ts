@@ -29,6 +29,7 @@ export interface Todo {
   deadline: Timestamp;
   completed: boolean;
   createdAt: Timestamp;
+  priority: 'Low' | 'Medium' | 'High';
 }
 
 export interface StudyDay {
