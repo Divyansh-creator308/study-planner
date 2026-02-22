@@ -1,0 +1,40 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    match /users/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+
+    match /subjects/{subjectId} {
+      allow get, delete, update: if isAuthenticated() && isOwner(get(/databases/$(database)/documents/subjects/$(subjectId)).data.userId);
+      allow list: if isAuthenticated();
+      allow create: if isAuthenticated() && isOwner(request.resource.data.userId);
+    }
+    
+    match /topics/{topicId} {
+      allow get, delete, update: if isAuthenticated() && isOwner(get(/databases/$(database)/documents/topics/$(topicId)).data.userId);
+      allow list: if isAuthenticated();
+      allow create: if isAuthenticated() && isOwner(request.resource.data.userId);
+    }
+
+    match /todos/{todoId} {
+      allow get, delete, update: if isAuthenticated() && isOwner(get(/databases/$(database)/documents/todos/$(todoId)).data.userId);
+      allow list: if isAuthenticated();
+      allow create: if isAuthenticated() && isOwner(request.resource.data.userId);
+    }
+
+    match /schedules/{userId} {
+      allow read, write: if isOwner(userId);
+    }
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "User Profile",
+      "description": "Represents a user's public profile information.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The user's unique ID." },
+        "email": { "type": "string", "format": "email", "description": "The user's email address." },
+        "displayName": { "type": "string", "description": "The user's display name." }
+      },
+      "required": ["uid"]
+    },
+    "Subject": {
+      "title": "Subject", "type": "object",
+      "properties": {
+        "userId": {"type": "string"}, "name": {"type": "string"},
+        "createdAt": {"type": "string", "format": "date-time"},
+        "topicCount": {"type": "number"}, "completedTopicCount": {"type": "number"},
+        "difficulty": {"type": "string", "enum": ["Easy", "Medium", "Hard"]}
+      },
+      "required": ["userId", "name", "createdAt", "topicCount", "completedTopicCount", "difficulty"]
+    },
+    "Topic": {
+        "title": "Topic", "type": "object",
+        "properties": {
+            "userId": {"type": "string"}, "subjectId": {"type": "string"}, "name": {"type": "string"},
+            "completed": {"type": "boolean"}, "createdAt": {"type": "string", "format": "date-time"},
+            "completedAt": {"type": ["string", "null"], "format": "date-time"}
+        },
+        "required": ["userId", "subjectId", "name", "completed", "createdAt"]
+    },
+    "Todo": {
+        "title": "Todo", "type": "object",
+        "properties": {
+            "userId": {"type": "string"}, "task": {"type": "string"},
+            "deadline": {"type": "string", "format": "date-time"}, "completed": {"type": "boolean"},
+            "createdAt": {"type": "string", "format": "date-time"}
+        },
+        "required": ["userId", "task", "deadline", "completed", "createdAt"]
+    },
+    "StudySchedule": {
+        "title": "Study Schedule", "type": "object",
+        "properties": {
+            "schedule": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "date": {"type": "string", "format": "date"},
+                        "topics": {"type": "array", "items": {"type": "string"}},
+                        "estimatedHours": {"type": "number"}
+                    }, "required": ["date", "topics", "estimatedHours"]
+                }
+            },
+            "createdAt": {"type": "string", "format": "date-time"}, "subjectId": {"type": "string"}
+        },
+        "required": ["schedule", "createdAt", "subjectId"]
+    }
+  },
+  "auth": { "providers": ["email"] },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Stores user profile information." },
+    "/subjects/{subjectId}": { "schema": { "$ref": "#/entities/Subject" }, "description": "Collection of study subjects." },
+    "/topics/{topicId}": { "schema": { "$ref": "#/entities/Topic" }, "description": "Collection of topics within subjects." },
+    "/todos/{todoId}": { "schema": { "$ref": "#/entities/Todo" }, "description": "Collection of to-do items." },
+    "/schedules/{userId}": { "schema": { "$ref": "#/entities/StudySchedule" }, "description": "User's generated study schedule." }
+  }
+}
