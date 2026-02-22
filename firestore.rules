@@ -8,24 +8,11 @@ service cloud.firestore {
     // only access data for the current studentId.
     // In a production environment with sensitive data, a proper authentication
     // and authorization system would be required.
-    match /students/{studentId} {
-      // Allow access to the student document itself
+    
+    // This rule allows read/write access to a student's document and all 
+    // of its subcollections (e.g., subjects, topics).
+    match /students/{path=**} {
       allow read, write: if true;
-
-      // Allow access to the 'subjects' subcollection
-      match /subjects/{subjectId} {
-        allow read, write: if true;
-      }
-      
-      // Allow access to the 'topics' subcollection
-      match /topics/{topicId} {
-        allow read, write: if true;
-      }
-      
-      // Allow access to the 'schedules' subcollection and its documents
-      match /schedules/{scheduleDoc=**} {
-        allow read, write: if true;
-      }
     }
   }
 }
