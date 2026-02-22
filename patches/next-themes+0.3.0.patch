@@ -1,0 +1,438 @@
+diff --git a/node_modules/next-themes/dist/index.js b/node_modules/next-themes/dist/index.js
+index 45a0543..203c582 100644
+--- a/node_modules/next-themes/dist/index.js
++++ b/node_modules/next-themes/dist/index.js
+@@ -1,9 +1,9 @@
+ 'use client';
+-"use strict";
+-var __create = Object.create;
+-var __defProp = Object.defineProperty;
+-var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+-var __getOwnPropNames = Object.getOwnPropertyNames;
+-var __getProtoOf = Object.getPrototypeOf;
+-var __hasOwnProp = Object.prototype.hasOwnProperty;
+-var __export = (target, all) => {
+-  for (var name in all)
+-    __defProp(target, name, { get: all[name], enumerable: true });
+-};
+-var __copyProps = (to, from, except, desc) => {
+-  if (from && typeof from === "object" || typeof from === "function") {
+-    for (let key of __getOwnPropNames(from))
+-      if (!__hasOwnProp.call(to, key) && key !== except)
+-        __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+-  }
+-  return to;
+-};
+-var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__getProtoOf(mod)) : {}, __copyProps(
+-  // If the importer is in node compatibility mode or this is not an ESM
+-  // file that has been converted to a CommonJS file using a Babel-
+-  // compatible transform (i.e. "__esModule" has not been set), then set
+-  // "default" to the CommonJS "module.exports" for node compatibility.
+-  isNodeMode || !mod || !mod.__esModule ? __defProp(target, "default", { value: mod, enumerable: true }) : target,
+-  mod
+-));
+-var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+-
+-// src/index.tsx
+-var src_exports = {};
+-__export(src_exports, {
+-  ThemeProvider: () => ThemeProvider,
+-  useTheme: () => useTheme
+-});
+-module.exports = __toCommonJS(src_exports);
+-var import_react = __toESM(require("react"));
+-var import_react_dom = require("react-dom");
+-var import_storage = require("./storage");
+-var ThemeContext = (0, import_react.createContext)(void 0);
+-var useTheme = () => {
+-  const context = (0, import_react.useContext)(ThemeContext);
+-  if (context === void 0) {
+-    throw new Error("useTheme must be used within a ThemeProvider");
+-  }
+-  return context;
+-};
+-var defaultThemes = ["light", "dark"];
+-var ThemeProvider = (props) => {
+-  const {
+-    forcedTheme,
+-    disableTransitionOnChange = false,
+-    enableSystem = true,
+-    enableColorScheme = true,
+-    storageKey = "theme",
+-    themes = defaultThemes,
+-    defaultTheme = enableSystem ? "system" : "light",
+-    attribute = "data-theme",
+-    value,
+-    children,
+-    nonce
+-  } = props;
+-  const [theme, setThemeState] = (0, import_react.useState)(() => getTheme(storageKey, defaultTheme));
+-  const [resolvedTheme, setResolvedTheme] = (0, import_react.useState)(() => getTheme(storageKey));
+-  const attrs = !value ? themes : Object.values(value);
+-  const applyTheme = (0, import_react.useCallback)((theme2) => {
+-    let resolved = theme2;
+-    if (!resolved)
+-      return;
+-    if (theme2 === "system" && enableSystem) {
+-      resolved = getSystemTheme();
+-    }
+-    const name = value ? value[resolved] : resolved;
+-    const d = document.documentElement;
+-    if (attribute === "class") {
+-      d.classList.remove(...attrs.map((t) => value?.[t] || t));
+-      if (name)
+-        d.classList.add(name);
+-    } else {
+-      if (name) {
+-        d.setAttribute(attribute, name);
+-      } else {
+-        d.removeAttribute(attribute);
+-      }
+-    }
+-    if (enableColorScheme) {
+-      const colorScheme = themes.includes(resolved) ? resolved : null;
+-      d.style.colorScheme = colorScheme;
+-    }
+-  }, []);
+-  const setTheme = (0, import_react.useCallback)(
+-    (theme2) => {
+-      setThemeState(theme2);
+-      try {
+-        (0, import_storage.setStorage)(storageKey, theme2);
+-      } catch (e) {
+-      }
+-    },
+-    [forcedTheme]
+-  );
+-  const mounted = useMounted();
+-  (0, import_react.useEffect)(() => {
+-    const handleStorage = (e) => {
+-      if (e.key !== storageKey) {
+-        return;
+-      }
+-      const theme2 = e.newValue || defaultTheme;
+-      setTheme(theme2);
+-    };
+-    window.addEventListener("storage", handleStorage);
+-    return () => window.removeEventListener("storage", handleStorage);
+-  }, [setTheme]);
+-  (0, import_react.useEffect)(() => {
+-    const media = window.matchMedia("(prefers-color-scheme: dark)");
+-    const handleMedia = (e) => {
+-      const systemTheme = getSystemTheme(e);
+-      (0, import_react_dom.flushSync)(() => {
+-        applyTheme(systemTheme);
+-      });
+-    };
+-    media.addEventListener("change", handleMedia);
+-    return () => media.removeEventListener("change", handleMedia);
+-  }, []);
+-  (0, import_react.useEffect)(() => {
+-    const resolved = theme === "system" && enableSystem ? getSystemTheme() : theme;
+-    if (resolved)
+-      setResolvedTheme(resolved);
+-  }, [theme, enableSystem]);
+-  const providerValue = (0, import_react.useMemo)(
+-    () => ({
+-      theme,
+-      setTheme,
+-      forcedTheme,
+-      resolvedTheme: forcedTheme || resolvedTheme,
+-      themes: enableSystem ? [...themes, "system"] : themes,
+-      systemTheme: enableSystem ? resolvedTheme === "dark" ? "dark" : "light" : void 0
+-    }),
+-    [theme, setTheme, forcedTheme, resolvedTheme, enableSystem, themes]
+-  );
+-  (0, import_react.useEffect)(() => {
+-    if (forcedTheme) {
+-      (0, import_react_dom.flushSync)(() => {
+-        applyTheme(forcedTheme);
+-      });
+-    } else {
+-      (0, import_react_dom.flushSync)(() => {
+-        applyTheme(theme);
+-      });
+-    }
+-  }, [forcedTheme, theme]);
+-  if (!mounted)
+-    return null;
+-  return /* @__PURE__ */ import_react.default.createElement(ThemeContext.Provider, { value: providerValue }, /* @__PURE__ */ import_react.default.createElement(ThemeScript, {
+-    forcedTheme,
+-    disableTransitionOnChange,
+-    enableSystem,
+-    enableColorScheme,
+-    storageKey,
+-    themes,
+-    defaultTheme,
+-    attribute,
+-    value,
+-    nonce
+-  }), children);
+-};
+-var ThemeScript = (0, import_react.memo)(
+-  ({
+-    forcedTheme,
+-    storageKey,
+-    attribute,
+-    enableSystem,
+-    enableColorScheme,
+-    defaultTheme,
+-    themes,
+-    nonce,
+-    value
+-  }) => {
+-    const script = forcedTheme ? `!function(){try{var d=document.documentElement,c=${JSON.stringify(
+-      attribute === "class" ? themes.map((t) => value?.[t] || t) : []
+-    )};d.classList.remove(...c);var t='${value?.[forcedTheme] || forcedTheme}';if('${attribute}'==='class')d.classList.add(t);else d.setAttribute('${attribute}',t)}catch(e){}}()` : enableSystem ? `!function(){try{var d=document.documentElement,c=${JSON.stringify(
+-      attribute === "class" ? themes.map((t) => value?.[t] || t) : []
+-    )},n=localStorage.getItem('${storageKey}');if(n){var t=${JSON.stringify(value)}[n]||n}else{var e=window.matchMedia('(prefers-color-scheme: dark)').matches,t=e?'dark':'light'}if(t){d.classList.remove(...c);if('${attribute}'==='class')d.classList.add(t);else d.setAttribute('${attribute}',t)}}catch(e){}}()` : `!function(){try{var d=document.documentElement,c=${JSON.stringify(
+-      attribute === "class" ? themes.map((t) => value?.[t] || t) : []
+-    )},n=localStorage.getItem('${storageKey}');if(n){var t=${JSON.stringify(value)}[n]||n;d.classList.remove(...c);if('${attribute}'==='class')d.classList.add(t);else d.setAttribute('${attribute}',t)}}catch(e){}}()`;
+-    const colorScheme = forcedTheme ? forcedTheme : defaultTheme === "system" ? "light dark" : defaultTheme;
+-    const css = enableColorScheme && colorScheme && `html{color-scheme: ${colorScheme}}`;
+-    return /* @__PURE__ */ import_react.default.createElement(import_react.default.Fragment, null, /* @__PURE__ */ import_react.default.createElement("script", { nonce, dangerouslySetInnerHTML: { __html: script } }), css && /* @__PURE__ */ import_react.default.createElement("style", { nonce, dangerouslySetInnerHTML: { __html: css } }));
+-  },
+-  () => true
+-  // Never re-render this component
+-);
+-var getTheme = (key, fallback) => {
+-  if (typeof window === "undefined")
+-    return void 0;
+-  let theme;
+-  try {
+-    theme = localStorage.getItem(key) || void 0;
+-  } catch (e) {
+-  }
+-  return theme || fallback;
+-};
+-var getSystemTheme = (e) => {
+-  if (!e) {
+-    e = window.matchMedia("(prefers-color-scheme: dark)");
+-  }
+-  const isDark = e.matches;
+-  const systemTheme = isDark ? "dark" : "light";
+-  return systemTheme;
+-};
+-var useMounted = () => {
+-  const [mounted, setMounted] = (0, import_react.useState)(false);
+-  (0, import_react.useEffect)(() => {
+-    setMounted(true);
+-  }, []);
+-  return mounted;
+-};
+-// Annotate the CommonJS export names for ESM import in node:
+-0 && (module.exports = {
+-  ThemeProvider,
+-  useTheme
+-});
+-//# sourceMappingURL=index.js.map
++import * as React from 'react';
++import { flushSync } from 'react-dom';
++import { setStorage } from './storage';
++
++const ThemeContext = /*#__PURE__*/React.createContext(undefined);
++const useTheme = () => {
++  const context = React.useContext(ThemeContext);
++  if (context === undefined) {
++    throw new Error('useTheme must be used within a ThemeProvider');
++  }
++  return context;
++};
++const defaultThemes = ['light', 'dark'];
++
++// Hook
++const useMounted = () => {
++  const [mounted, setMounted] = React.useState(false);
++  React.useEffect(() => {
++    setMounted(true);
++  }, []);
++  return mounted;
++};
++const getSystemTheme = e => {
++  if (!e) {
++    e = window.matchMedia('(prefers-color-scheme: dark)');
++  }
++  const isDark = e.matches;
++  const systemTheme = isDark ? 'dark' : 'light';
++  return systemTheme;
++};
++const getTheme = (key, fallback) => {
++  if (typeof window === 'undefined') return undefined;
++  let theme;
++  try {
++    theme = localStorage.getItem(key) || undefined;
++  } catch (e) {
++    // Unsupported
++  }
++  return theme || fallback;
++};
++const ThemeProvider = props => {
++  const {
++    forcedTheme,
++    disableTransitionOnChange = false,
++    enableSystem = true,
++    enableColorScheme = true,
++    storageKey = 'theme',
++    themes = defaultThemes,
++    defaultTheme = enableSystem ? 'system' : 'light',
++    attribute = 'data-theme',
++    value,
++    children,
++    nonce
++  } = props;
++  const [theme, setThemeState] = React.useState(() => getTheme(storageKey, defaultTheme));
++  const [resolvedTheme, setResolvedTheme] = React.useState(() => getTheme(storageKey));
++  const attrs = !value ? themes : Object.values(value);
++  const applyTheme = React.useCallback(theme => {
++    let resolved = theme;
++    if (!resolved) return;
++
++    // If theme is system, resolve it before setting theme
++    if (theme === 'system' && enableSystem) {
++      resolved = getSystemTheme();
++    }
++    const name = value ? value[resolved] : resolved;
++    const d = document.documentElement;
++    if (attribute === 'class') {
++      d.classList.remove(...attrs.map(t => value?.[t] || t));
++      if (name) d.classList.add(name);
++    } else {
++      if (name) {
++        d.setAttribute(attribute, name);
++      } else {
++        d.removeAttribute(attribute);
++      }
++    }
++    if (enableColorScheme) {
++      const colorScheme = themes.includes(resolved) ? resolved : null;
++      // @ts-ignore
++      d.style.colorScheme = colorScheme;
++    }
++  }, []);
++  const setTheme = React.useCallback(theme => {
++    setThemeState(theme);
++
++    // Save to storage
++    try {
++      setStorage(storageKey, theme);
++    } catch (e) {
++      // Unsupported
++    }
++  }, [forcedTheme]);
++  const mounted = useMounted();
++  React.useEffect(() => {
++    const handleStorage = e => {
++      if (e.key !== storageKey) {
++        return;
++      }
++
++      // If default theme is system, support setting it to system from another tab
++      const theme = e.newValue || defaultTheme;
++      setTheme(theme);
++    };
++    window.addEventListener('storage', handleStorage);
++    return () => window.removeEventListener('storage', handleStorage);
++  }, [setTheme]);
++  React.useEffect(() => {
++    const media = window.matchMedia('(prefers-color-scheme: dark)');
++    const handleMedia = e => {
++      const systemTheme = getSystemTheme(e);
++      flushSync(() => {
++        applyTheme(systemTheme);
++      });
++    };
++    media.addEventListener('change', handleMedia);
++    return () => media.removeEventListener('change', handleMedia);
++  }, []);
++
++  // Resolve theme whenever it changes
++  React.useEffect(() => {
++    const resolved = theme === 'system' && enableSystem ? getSystemTheme() : theme;
++    if (resolved) setResolvedTheme(resolved);
++  }, [theme, enableSystem]);
++  const providerValue = React.useMemo(() => ({
++    theme,
++    setTheme,
++    forcedTheme,
++    resolvedTheme: forcedTheme || resolvedTheme,
++    themes: enableSystem ? [...themes, 'system'] : themes,
++    systemTheme: enableSystem ? resolvedTheme === 'dark' ? 'dark' : 'light' : undefined
++  }), [theme, setTheme, forcedTheme, resolvedTheme, enableSystem, themes]);
++  React.useEffect(() => {
++    if (forcedTheme) {
++      flushSync(() => {
++        applyTheme(forcedTheme);
++      });
++    } else {
++      flushSync(() => {
++        applyTheme(theme);
++      });
++    }
++  }, [forcedTheme, theme]);
++
++  // This is temporary until React Suspense check is correct for pages directory.
++  // It is related to this issue https://github.com/vercel/next.js/issues/43111
++  if (!mounted) {
++    return null;
++  }
++  return /*#__PURE__*/React.createElement(ThemeContext.Provider, {
++    value: providerValue
++  }, /*#__PURE__*/React.createElement(ThemeScript, {
++    forcedTheme,
++    disableTransitionOnChange,
++    enableSystem,
++    enableColorScheme,
++    storageKey,
++    themes,
++    defaultTheme,
++    attribute,
++    value,
++    nonce
++  }), children);
++};
++const ThemeScript = /*#__PURE__*/React.memo(({
++  forcedTheme,
++  storageKey,
++  attribute,
++  enableSystem,
++  enableColorScheme,
++  defaultTheme,
++  themes,
++  nonce,
++  value
++}) => {
++  // Code-golfing the script
++  const script = forcedTheme ? `!function(){try{var d=document.documentElement,c=${JSON.stringify(attribute === 'class' ? themes.map(t => value?.[t] || t) : [])};d.classList.remove(...c);var t='${value?.[forcedTheme] || forcedTheme}';if('${attribute}'==='class')d.classList.add(t);else d.setAttribute('${attribute}',t)}catch(e){}}()` : enableSystem ? `!function(){try{var d=document.documentElement,c=${JSON.stringify(attribute === 'class' ? themes.map(t => value?.[t] || t) : [])},n=localStorage.getItem('${storageKey}');if(n){var t=${JSON.stringify(value)}[n]||n}else{var e=window.matchMedia('(prefers-color-scheme: dark)').matches,t=e?'dark':'light'}if(t){d.classList.remove(...c);if('${attribute}'==='class')d.classList.add(t);else d.setAttribute('${attribute}',t)}}catch(e){}}()` : `!function(){try{var d=document.documentElement,c=${JSON.stringify(attribute === 'class' ? themes.map(t => value?.[t] || t) : [])},n=localStorage.getItem('${storageKey}');if(n){var t=${JSON.stringify(value)}[n]||n;d.classList.remove(...c);if('${attribute}'==='class')d.classList.add(t);else d.setAttribute('${attribute}',t)}}catch(e){}}()`;
++
++  // `toString()` might be overridden by proxy objects, so it's safer to use `String()`
++  const css = enableColorScheme && `html{color-scheme: ${String(forcedTheme ? forcedTheme : defaultTheme === 'system' ? 'light dark' : defaultTheme)}}`;
++  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("script", {
++    nonce: nonce,
++    dangerouslySetInnerHTML: {
++      __html: script
++    }
++  }), css && /*#__PURE__*/React.createElement("style", {
++    nonce: nonce,
++    dangerouslySetInnerHTML: {
++      __html: css
++    }
++  }));
++},
++// Only re-render when script arguments change
+() => true);
++
++export { ThemeProvider, useTheme, ThemeContext };
+diff --git a/node_modules/next-themes/package.json b/node_modules/next-themes/package.json
+index 54e99a2..1d7a31a 100644
+--- a/node_modules/next-themes/package.json
++++ b/node_modules/next-themes/package.json
+@@ -48,8 +48,8 @@
+   },
+   "peerDependencies": {
+-    "react": "^16.8 || ^17 || ^18",
+-    "react-dom": "^16.8 || ^17 || ^18"
++    "react": "^16.8 || ^17 || ^18 || ^19",
++    "react-dom": "^16.8 || ^17 || ^18 || ^19"
+   },
+   "dependencies": {},
+   "devDependencies": {

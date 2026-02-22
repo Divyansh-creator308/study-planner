@@ -3,15 +3,17 @@
 import { useMemo } from 'react';
 import { useFirestore, useCollection } from '@/firebase';
 import { useStudent } from '@/hooks/use-student';
-import { collection, query, orderBy, limit } from 'firebase/firestore';
+import { collection, query, orderBy, limit, where } from 'firebase/firestore';
 import type { Subject, Todo } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { Checkbox } from '@/components/ui/checkbox';
 import { formatDistanceToNow, isPast } from 'date-fns';
-import { Book, CheckCircle, Clock } from 'lucide-react';
+import { Book, CheckCircle, Clock, AlertTriangle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import Spinner from '@/components/Spinner';
+import Link from 'next/link';
+import { Button } from '@/components/ui/button';
 
 export default function DashboardPage() {
   const { student } = useStudent();
@@ -24,7 +26,7 @@ export default function DashboardPage() {
 
   const todosQuery = useMemo(() => {
     if (!student || !firestore) return null;
-    return query(collection(firestore, 'students', student.id, 'todos'), orderBy('deadline', 'asc'), limit(5));
+    return query(collection(firestore, 'students', student.id, 'todos'), orderBy('deadline', 'asc'));
   }, [student, firestore]);
 
   const { data: subjects, isLoading: subjectsLoading } = useCollection<Subject>(subjectsQuery);
@@ -34,6 +36,7 @@ export default function DashboardPage() {
 
   const { overallProgress, completedSubjects, totalTopics } = useMemo(() => {
     if (!subjects) return { overallProgress: 0, completedSubjects: 0, totalTopics: 0 };
+    if (subjects.length === 0) return { overallProgress: 0, completedSubjects: 0, totalTopics: 0 };
     const total = subjects.reduce((acc, s) => acc + s.topicCount, 0);
     const completed = subjects.reduce((acc, s) => acc + s.completedTopicCount, 0);
     const completedSubjectsCount = subjects.filter(s => s.topicCount > 0 && s.topicCount === s.completedTopicCount).length;
@@ -43,6 +46,11 @@ export default function DashboardPage() {
       totalTopics: total,
     };
   }, [subjects]);
+
+  const overdueTasksCount = useMemo(() => {
+    if (!todos) return 0;
+    return todos.filter(t => !t.completed && t.deadline && isPast(t.deadline.toDate())).length;
+  }, [todos]);
 
   const chartData = useMemo(() => subjects?.map(s => ({
     name: s.name,
@@ -56,7 +64,7 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">Dashboard</h1>
+        <h1 className="text-2xl font-semibold">Welcome back, {student?.name?.split(' ')[0]}!</h1>
       </div>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
@@ -91,7 +99,19 @@ export default function DashboardPage() {
           <CardContent>
             <div className="text-2xl font-bold">{todos?.filter(t => !t.completed).length || 0}</div>
             <p className="text-xs text-muted-foreground">
-              {todos?.filter(t => !t.completed && t.deadline && isPast(t.deadline.toDate())).length || 0} overdue
+              {todos?.length || 0} tasks in total
+            </p>
+          </CardContent>
+        </Card>
+        <Card className={cn(overdueTasksCount > 0 && "border-destructive text-destructive dark:border-destructive/50")}>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Overdue Tasks</CardTitle>
+            <AlertTriangle className={cn("h-4 w-4", overdueTasksCount > 0 ? "text-destructive" : "text-muted-foreground")} />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{overdueTasksCount}</div>
+            <p className={cn("text-xs", overdueTasksCount > 0 ? "text-destructive/80" : "text-muted-foreground")}>
+              Better get on those!
             </p>
           </CardContent>
         </Card>
@@ -106,21 +126,27 @@ export default function DashboardPage() {
             {(subjects?.length || 0) > 0 ? (
                 <ResponsiveContainer width="100%" height={350}>
                 <BarChart data={chartData}>
-                    <XAxis dataKey="name" stroke="#888888" fontSize={12} tickLine={false} axisLine={false} />
-                    <YAxis stroke="#888888" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `${value}%`} />
+                    <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} />
+                    <YAxis stroke="hsl(var(--muted-foreground))" fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => `${value}%`} />
                     <Tooltip
                         contentStyle={{
                             background: "hsl(var(--background))",
                             border: "1px solid hsl(var(--border))",
                             borderRadius: "var(--radius)",
                         }}
-                        labelStyle={{ color: "hsl(var(--foreground))" }}
                     />
                     <Bar dataKey="progress" fill="hsl(var(--primary))" radius={[4, 4, 0, 0]} />
                 </BarChart>
                 </ResponsiveContainer>
             ) : (
-                <div className="flex h-[350px] items-center justify-center text-muted-foreground">No subjects yet.</div>
+                <div className="flex h-[350px] items-center justify-center text-center text-muted-foreground">
+                  <div>
+                    <p className="mb-2">No subject progress to show yet.</p>
+                    <Button asChild variant="secondary">
+                      <Link href="/subjects">Add a Subject</Link>
+                    </Button>
+                  </div>
+                </div>
             )}
           </CardContent>
         </Card>
@@ -131,7 +157,7 @@ export default function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              {(todos?.length || 0) > 0 ? todos!.map(todo => (
+              {(todos?.length || 0) > 0 ? todos!.slice(0, 5).map(todo => (
                 <div key={todo.id} className="flex items-center">
                   <Checkbox id={`todo-${todo.id}`} checked={todo.completed} className="mr-4" disabled/>
                   <div className="grid gap-1">
@@ -148,7 +174,14 @@ export default function DashboardPage() {
                   </div>
                 </div>
               )) : (
-                <div className="flex h-[200px] items-center justify-center text-muted-foreground">No upcoming tasks.</div>
+                <div className="flex h-[200px] items-center justify-center text-center text-muted-foreground">
+                  <div>
+                    <p className="mb-2">You're all caught up!</p>
+                    <Button asChild variant="secondary">
+                       <Link href="/todo">Add a Task</Link>
+                    </Button>
+                  </div>
+                </div>
               )}
             </div>
           </CardContent>
