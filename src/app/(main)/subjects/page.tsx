@@ -24,6 +24,8 @@ import { cn } from '@/lib/utils';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Skeleton } from '@/components/ui/skeleton';
+import { errorEmitter } from '@/firebase/error-emitter';
+import { FirestorePermissionError } from '@/firebase/errors';
 
 const AddSubjectForm = ({ studentId, existingSubjects }: { studentId: string, existingSubjects: Subject[] }) => {
     const [selectedSubjectKey, setSelectedSubjectKey] = useState<string | null>(null);
@@ -37,7 +39,7 @@ const AddSubjectForm = ({ studentId, existingSubjects }: { studentId: string, ex
         return Object.entries(studyMateSeedData).filter(([key, subject]) => !existingNames.includes(subject.name.toLowerCase()));
     }, [existingSubjects]);
 
-    const handleSubmit = async (e: FormEvent) => {
+    const handleSubmit = (e: FormEvent) => {
         e.preventDefault();
         if (!firestore || !selectedSubjectKey) {
             toast({ variant: "destructive", title: "Error", description: "Please select a subject." });
@@ -45,49 +47,57 @@ const AddSubjectForm = ({ studentId, existingSubjects }: { studentId: string, ex
         }
         setIsLoading(true);
 
-        try {
-            const subjectData = (studyMateSeedData as Record<string, SeedSubject>)[selectedSubjectKey];
-            if (existingSubjects.some(s => s.name.toLowerCase() === subjectData.name.toLowerCase())) {
-                toast({ variant: "destructive", title: "Subject Exists", description: `You have already added "${subjectData.name}".` });
-                return;
-            }
+        const subjectData = (studyMateSeedData as Record<string, SeedSubject>)[selectedSubjectKey];
+        if (existingSubjects.some(s => s.name.toLowerCase() === subjectData.name.toLowerCase())) {
+            toast({ variant: "destructive", title: "Subject Exists", description: `You have already added "${subjectData.name}".` });
+            setIsLoading(false);
+            return;
+        }
 
-            const batch = writeBatch(firestore);
-            const subjectRef = doc(collection(firestore, 'students', studentId, 'subjects'));
-            
-            batch.set(subjectRef, {
-                name: subjectData.name,
-                chapterCount: subjectData.chapters.length,
-                completedChapterCount: 0,
+        const batch = writeBatch(firestore);
+        const subjectRef = doc(collection(firestore, 'students', studentId, 'subjects'));
+        
+        const subjectDocData = {
+            name: subjectData.name,
+            chapterCount: subjectData.chapters.length,
+            completedChapterCount: 0,
+            createdAt: Timestamp.now(),
+        };
+        batch.set(subjectRef, subjectDocData);
+
+        const chaptersCollectionRef = collection(firestore, 'students', studentId, 'topics');
+        subjectData.chapters.forEach(chapterName => {
+            const chapterRef = doc(chaptersCollectionRef);
+            batch.set(chapterRef, {
+                subjectId: subjectRef.id,
+                name: chapterName,
+                status: 'Not Started',
+                priority: 'Medium',
+                difficulty: 'Medium',
+                revisionCount: 0,
+                lastStudied: null,
                 createdAt: Timestamp.now(),
             });
+        });
 
-            const chaptersCollectionRef = collection(firestore, 'students', studentId, 'topics');
-            subjectData.chapters.forEach(chapterName => {
-                const chapterRef = doc(chaptersCollectionRef);
-                batch.set(chapterRef, {
-                    subjectId: subjectRef.id,
-                    name: chapterName,
-                    status: 'Not Started',
-                    priority: 'Medium',
-                    difficulty: 'Medium',
-                    revisionCount: 0,
-                    lastStudied: null,
-                    createdAt: Timestamp.now(),
+        batch.commit()
+            .then(() => {
+                toast({ title: "Success", description: `Added "${subjectData.name}" and its ${subjectData.chapters.length} chapters.` });
+                setSelectedSubjectKey(null);
+                setOpen(false);
+            })
+            .catch((error) => {
+                const permissionError = new FirestorePermissionError({
+                    path: subjectRef.path,
+                    operation: 'create',
+                    requestResourceData: subjectDocData,
                 });
+                errorEmitter.emit('permission-error', permissionError);
+                toast({ variant: "destructive", title: "Error", description: "Could not add subject." });
+            })
+            .finally(() => {
+                setIsLoading(false);
             });
-
-            await batch.commit();
-            toast({ title: "Success", description: `Added "${subjectData.name}" and its ${subjectData.chapters.length} chapters.` });
-            
-            setSelectedSubjectKey(null);
-            setOpen(false);
-        } catch (error) {
-            console.error(error);
-            toast({ variant: "destructive", title: "Error", description: "Could not add subject." });
-        } finally {
-            setIsLoading(false);
-        }
     };
     
     const handleOpenChange = (isOpen: boolean) => {
@@ -145,7 +155,7 @@ const AddChapterForm = ({ studentId, subjectId, onChapterAdded }: { studentId: s
     const { toast } = useToast();
     const firestore = useFirestore();
 
-    const handleSubmit = async (e: FormEvent) => {
+    const handleSubmit = (e: FormEvent) => {
         e.preventDefault();
         if (!firestore || !name.trim()) {
             toast({ variant: "destructive", title: "Error", description: "Chapter name cannot be empty." });
@@ -153,28 +163,38 @@ const AddChapterForm = ({ studentId, subjectId, onChapterAdded }: { studentId: s
         }
         setIsLoading(true);
 
-        try {
-            const chaptersCollectionRef = collection(firestore, 'students', studentId, 'topics');
-            await addDoc(chaptersCollectionRef, {
-                subjectId: subjectId,
-                name: name,
-                status: 'Not Started',
-                priority: 'Medium',
-                difficulty: 'Medium',
-                revisionCount: 0,
-                lastStudied: null,
-                createdAt: Timestamp.now(),
+        const newChapterData = {
+            subjectId: subjectId,
+            name: name,
+            status: 'Not Started' as ChapterStatus,
+            priority: 'Medium' as ChapterPriority,
+            difficulty: 'Medium' as ChapterDifficulty,
+            revisionCount: 0,
+            lastStudied: null,
+            createdAt: Timestamp.now(),
+        };
+
+        const chaptersCollectionRef = collection(firestore, 'students', studentId, 'topics');
+        
+        addDoc(chaptersCollectionRef, newChapterData)
+            .then(() => {
+                onChapterAdded();
+                toast({ title: "Success", description: `Added new chapter: "${name}".` });
+                setName('');
+                setIsOpen(false);
+            })
+            .catch(error => {
+                const permissionError = new FirestorePermissionError({
+                    path: chaptersCollectionRef.path,
+                    operation: 'create',
+                    requestResourceData: newChapterData,
+                });
+                errorEmitter.emit('permission-error', permissionError);
+                toast({ variant: "destructive", title: "Error", description: "Could not add chapter." });
+            })
+            .finally(() => {
+                setIsLoading(false);
             });
-            onChapterAdded();
-            toast({ title: "Success", description: `Added new chapter: "${name}".` });
-            setName('');
-            setIsOpen(false);
-        } catch (error) {
-            console.error(error);
-            toast({ variant: "destructive", title: "Error", description: "Could not add chapter." });
-        } finally {
-            setIsLoading(false);
-        }
     };
     
     return (
@@ -365,7 +385,6 @@ export default function SubjectsPage() {
     
     const { data: chapters, isLoading: chaptersLoading } = useCollection<Chapter>(chaptersQuery);
     
-    // Set first subject as active by default
     useEffect(() => {
         if (!activeSubjectId && subjects && subjects.length > 0) {
             setActiveSubjectId(subjects[0].id);
@@ -395,63 +414,112 @@ export default function SubjectsPage() {
         return chapters.filter(c => c.status === filter);
     }, [chapters, filter]);
     
-    const handleChapterAdded = async () => {
+    const handleChapterAdded = () => {
         if(!firestore || !student || !activeSubjectId || !activeSubject) return;
         const subjectRef = doc(firestore, 'students', student.id, 'subjects', activeSubjectId);
-        await updateDoc(subjectRef, {
-           chapterCount: activeSubject.chapterCount + 1,
-        });
+        const newChapterCount = activeSubject.chapterCount + 1;
+        updateDoc(subjectRef, { chapterCount: newChapterCount })
+            .catch(async (serverError) => {
+                const permissionError = new FirestorePermissionError({
+                    path: subjectRef.path,
+                    operation: 'update',
+                    requestResourceData: { chapterCount: newChapterCount },
+                });
+                errorEmitter.emit('permission-error', permissionError);
+                toast({ variant: 'destructive', title: 'Error', description: 'Could not update subject chapter count.' });
+            });
     }
 
-    const handleUpdateChapter = async (chapterId: string, data: Partial<Chapter>) => {
+    const handleUpdateChapter = (chapterId: string, data: Partial<Chapter>) => {
         if (!firestore || !student || !activeSubjectId) return;
         const chapterRef = doc(firestore, 'students', student.id, 'topics', chapterId);
-        await updateDoc(chapterRef, data);
-
-        if (data.status) {
-            const subjectRef = doc(firestore, 'students', student.id, 'subjects', activeSubjectId);
-            const chaptersSnapshot = await getDocs(query(collection(firestore, 'students', student.id, 'topics'), where('subjectId', '==', activeSubjectId)));
-            const completedCount = chaptersSnapshot.docs.filter(doc => doc.data().status === 'Completed').length;
-            await updateDoc(subjectRef, { completedChapterCount: completedCount });
-        }
+    
+        updateDoc(chapterRef, data)
+            .then(() => {
+                if (data.status) {
+                    const subjectRef = doc(firestore, 'students', student.id, 'subjects', activeSubjectId);
+                    getDocs(query(collection(firestore, 'students', student.id, 'topics'), where('subjectId', '==', activeSubjectId)))
+                        .then(chaptersSnapshot => {
+                            const completedCount = chaptersSnapshot.docs.filter(d => d.data().status === 'Completed').length;
+                            updateDoc(subjectRef, { completedChapterCount: completedCount })
+                                .catch(err => {
+                                    const permissionError = new FirestorePermissionError({ path: subjectRef.path, operation: 'update', requestResourceData: { completedChapterCount } });
+                                    errorEmitter.emit('permission-error', permissionError);
+                                    toast({ variant: "destructive", title: "Update Failed", description: "Could not update subject progress." });
+                                });
+                        })
+                        .catch(err => {
+                            const permissionError = new FirestorePermissionError({ path: `students/${student.id}/topics`, operation: 'list' });
+                            errorEmitter.emit('permission-error', permissionError);
+                            toast({ variant: "destructive", title: "Update Failed", description: "Could not read chapters." });
+                        });
+                }
+            })
+            .catch(err => {
+                const permissionError = new FirestorePermissionError({ path: chapterRef.path, operation: 'update', requestResourceData: data });
+                errorEmitter.emit('permission-error', permissionError);
+                toast({ variant: "destructive", title: "Update Failed", description: "Could not update chapter." });
+            });
     };
 
-    const handleDeleteChapter = async (chapterId: string) => {
+    const handleDeleteChapter = (chapterId: string) => {
         if (!firestore || !student || !activeSubjectId || !activeSubject) return;
+        const chapterToDelete = chapters?.find(c => c.id === chapterId);
+
         const batch = writeBatch(firestore);
         const chapterRef = doc(firestore, 'students', student.id, 'topics', chapterId);
         batch.delete(chapterRef);
         
         const subjectRef = doc(firestore, 'students', student.id, 'subjects', activeSubjectId);
-        const chapterToDelete = chapters?.find(c => c.id === chapterId);
-        
         batch.update(subjectRef, {
            chapterCount: activeSubject.chapterCount - 1,
            completedChapterCount: chapterToDelete?.status === 'Completed' ? activeSubject.completedChapterCount - 1 : activeSubject.completedChapterCount,
         });
         
-        await batch.commit();
-        toast({description: `Chapter "${chapterToDelete?.name}" deleted.`})
+        batch.commit()
+            .then(() => {
+                toast({description: `Chapter "${chapterToDelete?.name}" deleted.`})
+            })
+            .catch(err => {
+                const permissionError = new FirestorePermissionError({ path: chapterRef.path, operation: 'delete' });
+                errorEmitter.emit('permission-error', permissionError);
+                toast({ variant: "destructive", title: "Deletion Failed", description: "Could not delete chapter." });
+            });
     };
     
     const handleDeleteSubject = async () => {
         if (!firestore || !student || !activeSubjectId) return;
 
         try {
+            const topicsSnapshot = await getDocs(query(collection(firestore, 'students', student.id, 'topics'), where('subjectId', '==', activeSubjectId)));
+            
             const batch = writeBatch(firestore);
             const subjectRef = doc(firestore, 'students', student.id, 'subjects', activeSubjectId);
             batch.delete(subjectRef);
 
-            const topicsSnapshot = await getDocs(query(collection(firestore, 'students', student.id, 'topics'), where('subjectId', '==', activeSubjectId)));
             topicsSnapshot.forEach(topicDoc => batch.delete(topicDoc.ref));
             
-            await batch.commit();
-            toast({ title: "Success", description: `Subject and all its chapters have been deleted.` });
-            const remainingSubjects = subjects?.filter(s => s.id !== activeSubjectId) || [];
-            setActiveSubjectId(remainingSubjects.length > 0 ? remainingSubjects[0].id : null);
+            batch.commit()
+                .then(() => {
+                    toast({ title: "Success", description: `Subject and all its chapters have been deleted.` });
+                    const remainingSubjects = subjects?.filter(s => s.id !== activeSubjectId) || [];
+                    setActiveSubjectId(remainingSubjects.length > 0 ? remainingSubjects[0].id : null);
+                })
+                .catch(error => {
+                    const permissionError = new FirestorePermissionError({
+                        path: subjectRef.path,
+                        operation: 'delete',
+                    });
+                    errorEmitter.emit('permission-error', permissionError);
+                    toast({ variant: "destructive", title: "Error", description: "Could not delete subject." });
+                });
         } catch (error) {
-            console.error("Error deleting subject:", error);
-            toast({ variant: "destructive", title: "Error", description: "Could not delete subject." });
+            const permissionError = new FirestorePermissionError({
+                path: `students/${student.id}/topics`,
+                operation: 'list',
+            });
+            errorEmitter.emit('permission-error', permissionError);
+            toast({ variant: "destructive", title: "Error", description: "Could not read topics to delete subject." });
         }
     };
 
@@ -482,7 +550,7 @@ export default function SubjectsPage() {
                 <CardHeader>
                     <div className="flex flex-wrap justify-between items-start gap-4">
                         <div>
-                            <CardTitle className="text-2xl">{activeSubject.name}</CardTitle>
+                            <CardTitle>{activeSubject.name}</CardTitle>
                             <CardDescription>Your centralized hub for managing chapters and tracking progress.</CardDescription>
                         </div>
                          <div className="flex gap-2">

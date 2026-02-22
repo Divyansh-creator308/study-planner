@@ -35,7 +35,7 @@ export function StudentNav() {
           <Button variant="ghost" className="relative h-10 w-10 rounded-full">
             <Avatar className="h-10 w-10">
               <AvatarImage src={`https://avatar.vercel.sh/${student?.id}.png`} alt="Student avatar" />
-              <AvatarFallback className="bg-primary text-primary-foreground">
+              <AvatarFallback className="bg-primary text-primary-foreground font-bold">
                 {getInitials(student?.name)}
               </AvatarFallback>
             </Avatar>
