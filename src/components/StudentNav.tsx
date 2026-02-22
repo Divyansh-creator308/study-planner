@@ -17,12 +17,15 @@ export function StudentNav() {
   const { student, logout } = useStudent();
 
   const getInitials = (name: string | null | undefined) => {
-    if (!name) return 'S';
-    const parts = name.split(' ');
-    if (parts.length > 1 && parts[parts.length -1]) {
-        return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    if (!name || name.trim() === '') return 'S';
+    const nameParts = name.trim().split(' ').filter(part => part.length > 0);
+    if (nameParts.length > 1) {
+        return (nameParts[0][0] + nameParts[nameParts.length - 1][0]).toUpperCase();
     }
-    return name[0].toUpperCase();
+    if (nameParts.length === 1) {
+        return nameParts[0][0].toUpperCase();
+    }
+    return 'S';
   };
   
   return (
