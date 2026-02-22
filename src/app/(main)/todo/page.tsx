@@ -50,9 +50,9 @@ const AddTodoForm = ({ studentId }: { studentId: string }) => {
             setTask('');
             setDeadline(undefined);
             setOpen(false);
-            toast({ title: 'Success', description: 'To-do item added.' });
+            toast({ title: 'Success', description: 'Task added.' });
         } catch (error) {
-            toast({ variant: "destructive", title: "Error", description: "Could not add to-do item." });
+            toast({ variant: "destructive", title: "Error", description: "Could not add task." });
         }
     };
 
@@ -129,7 +129,7 @@ export default function TodoPage() {
     return (
         <div className="flex flex-col gap-6">
             <div className="flex items-center justify-between">
-                <h1 className="text-2xl font-semibold">To-Do List</h1>
+                <h1 className="text-2xl font-semibold">Tasks</h1>
                 {student && <AddTodoForm studentId={student.id} />}
             </div>
 
