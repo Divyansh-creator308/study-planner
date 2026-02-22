@@ -28,8 +28,8 @@ export default function RootLayout({
         <FirebaseClientProvider>
           <StudentProvider>
             {children}
+            <Toaster />
           </StudentProvider>
-          <Toaster />
         </FirebaseClientProvider>
       </body>
     </html>
