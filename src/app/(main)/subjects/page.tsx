@@ -183,10 +183,18 @@ const TopicList = ({ subject, studentId }: { subject: Subject, studentId: string
 
     const topicsQuery = useMemo(() => {
         if (!firestore) return null;
-        return query(collection(firestore, 'students', studentId, 'topics'), where('subjectId', '==', subject.id), orderBy('createdAt', 'asc'));
+        // NOTE: Removed orderBy to prevent Firestore from requiring a composite index.
+        // Sorting is now handled on the client-side.
+        return query(collection(firestore, 'students', studentId, 'topics'), where('subjectId', '==', subject.id));
     }, [firestore, studentId, subject.id]);
 
-    const { data: topics } = useCollection<Topic>(topicsQuery);
+    const { data: unsortedTopics } = useCollection<Topic>(topicsQuery);
+    
+    const topics = useMemo(() => {
+        if (!unsortedTopics) return [];
+        return [...unsortedTopics].sort((a, b) => (a.createdAt?.toMillis() || 0) - (b.createdAt?.toMillis() || 0));
+    }, [unsortedTopics]);
+
 
     const handleAddTopic = async (e: FormEvent) => {
         e.preventDefault();
@@ -248,7 +256,7 @@ const TopicList = ({ subject, studentId }: { subject: Subject, studentId: string
     return (
         <div className="pl-4 pt-2">
             <div className="space-y-2 mb-4">
-                {topics?.map(topic => (
+                {topics.map(topic => (
                     <div key={topic.id} className="flex items-center justify-between p-2 rounded-md hover:bg-muted/50 group">
                         <div className="flex items-center">
                             <Checkbox
@@ -282,7 +290,7 @@ const TopicList = ({ subject, studentId }: { subject: Subject, studentId: string
                         </AlertDialog>
                     </div>
                 ))}
-                 {topics && topics.length === 0 && (
+                 {topics.length === 0 && (
                     <p className="text-sm text-muted-foreground text-center py-4">No topics added yet. Add one below to get started!</p>
                 )}
             </div>
