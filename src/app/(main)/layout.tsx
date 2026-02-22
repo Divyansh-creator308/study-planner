@@ -4,9 +4,7 @@ import { useRouter } from 'next/navigation';
 import {
   LayoutDashboard,
   BookText,
-  ListTodo,
   Menu,
-  Sparkles,
   Settings,
 } from 'lucide-react';
 import { useStudent } from '@/hooks/use-student';
@@ -24,8 +22,6 @@ import { ThemeToggle } from '@/components/ThemeToggle';
 const navItems = [
   { href: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
   { href: '/subjects', icon: BookText, label: 'Subjects' },
-  { href: '/todo', icon: ListTodo, label: 'Tasks' },
-  { href: '/schedule', icon: Sparkles, label: 'AI Schedule' },
 ];
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
@@ -121,7 +117,9 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
             </SheetContent>
           </Sheet>
           <div className="w-full flex-1">
-            <h1 className="text-xl font-semibold hidden md:block">Dashboard</h1>
+            <h1 className="text-xl font-semibold capitalize hidden md:block">
+              {pathname.substring(1) || 'Dashboard'}
+            </h1>
           </div>
           <StudentNav />
         </header>

@@ -9,37 +9,20 @@ export interface Subject {
   id: string;
   name: string;
   createdAt: Timestamp;
-  topicCount: number;
-  completedTopicCount: number;
-  difficulty: 'Easy' | 'Medium' | 'Hard';
+  chapterCount: number;
+  completedChapterCount: number;
 }
 
-export interface Topic {
+export type ChapterStatus = 'Not Started' | 'In Progress' | 'Completed';
+export type ChapterPriority = 'Low' | 'Medium' | 'High';
+
+export interface Chapter {
   id: string;
   subjectId: string;
   name: string;
-  completed: boolean;
+  status: ChapterStatus;
+  priority: ChapterPriority;
+  revisionCount: number;
+  lastStudied: Timestamp | null;
   createdAt: Timestamp;
-  completedAt: Timestamp | null;
-}
-
-export interface Todo {
-  id: string;
-  task: string;
-  deadline: Timestamp;
-  completed: boolean;
-  createdAt: Timestamp;
-  priority: 'Low' | 'Medium' | 'High';
-}
-
-export interface StudyDay {
-  date: string;
-  topics: string[];
-  estimatedHours: number;
-}
-
-export interface StudySchedule {
-  schedule: StudyDay[];
-  createdAt: Timestamp;
-  subjectId: string;
 }

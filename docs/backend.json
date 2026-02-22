@@ -5,7 +5,7 @@
       "description": "Represents a student in the system.",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "description": "The student's unique identifier (e.g., roll number)." },
+        "id": { "type": "string", "description": "The student's unique identifier." },
         "name": { "type": "string", "description": "The student's name." }
       },
       "required": ["id", "name"]
@@ -15,55 +15,29 @@
       "properties": {
         "name": {"type": "string"},
         "createdAt": {"type": "string", "format": "date-time"},
-        "topicCount": {"type": "number"}, "completedTopicCount": {"type": "number"},
-        "difficulty": {"type": "string", "enum": ["Easy", "Medium", "Hard"]}
+        "chapterCount": {"type": "number"},
+        "completedChapterCount": {"type": "number"}
       },
-      "required": ["name", "createdAt", "topicCount", "completedTopicCount", "difficulty"]
+      "required": ["name", "createdAt", "chapterCount", "completedChapterCount"]
     },
-    "Topic": {
-        "title": "Topic", "type": "object",
+    "Chapter": {
+        "title": "Chapter", "type": "object",
         "properties": {
-            "subjectId": {"type": "string"}, "name": {"type": "string"},
-            "completed": {"type": "boolean"}, "createdAt": {"type": "string", "format": "date-time"},
-            "completedAt": {"type": ["string", "null"], "format": "date-time"}
+            "subjectId": {"type": "string"},
+            "name": {"type": "string"},
+            "status": {"type": "string", "enum": ["Not Started", "In Progress", "Completed"]},
+            "priority": {"type": "string", "enum": ["Low", "Medium", "High"]},
+            "revisionCount": {"type": "number"},
+            "lastStudied": {"type": ["string", "null"], "format": "date-time"},
+            "createdAt": {"type": "string", "format": "date-time"}
         },
-        "required": ["subjectId", "name", "completed", "createdAt"]
-    },
-    "Todo": {
-        "title": "Todo", "type": "object",
-        "properties": {
-            "task": {"type": "string"},
-            "deadline": {"type": "string", "format": "date-time"}, "completed": {"type": "boolean"},
-            "createdAt": {"type": "string", "format": "date-time"},
-            "priority": {"type": "string", "enum": ["Low", "Medium", "High"]}
-        },
-        "required": ["task", "deadline", "completed", "createdAt", "priority"]
-    },
-    "StudySchedule": {
-        "title": "Study Schedule", "type": "object",
-        "properties": {
-            "schedule": {
-                "type": "array",
-                "items": {
-                    "type": "object",
-                    "properties": {
-                        "date": {"type": "string", "format": "date"},
-                        "topics": {"type": "array", "items": {"type": "string"}},
-                        "estimatedHours": {"type": "number"}
-                    }, "required": ["date", "topics", "estimatedHours"]
-                }
-            },
-            "createdAt": {"type": "string", "format": "date-time"}, "subjectId": {"type": "string"}
-        },
-        "required": ["schedule", "createdAt", "subjectId"]
+        "required": ["subjectId", "name", "status", "priority", "revisionCount", "createdAt"]
     }
   },
   "auth": { "providers": [] },
   "firestore": {
     "/students/{studentId}": { "schema": { "$ref": "#/entities/Student" }, "description": "Stores student profile information." },
     "/students/{studentId}/subjects/{subjectId}": { "schema": { "$ref": "#/entities/Subject" }, "description": "Collection of study subjects for a student." },
-    "/students/{studentId}/topics/{topicId}": { "schema": { "$ref": "#/entities/Topic" }, "description": "Collection of topics for a student." },
-    "/students/{studentId}/todos/{todoId}": { "schema": { "$ref": "#/entities/Todo" }, "description": "Collection of to-do items for a student." },
-    "/students/{studentId}/schedule/main": { "schema": { "$ref": "#/entities/StudySchedule" }, "description": "Student's generated study schedule." }
+    "/students/{studentId}/topics/{topicId}": { "schema": { "$ref": "#/entities/Chapter" }, "description": "Collection of chapters for a student's subject. The collection is named 'topics' for backward compatibility." }
   }
 }
