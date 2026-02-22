@@ -7,7 +7,7 @@ import { collection, query, doc } from 'firebase/firestore';
 import type { Subject, Chapter } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
-import { BookCopy, CheckCircle, BookOpen, Sigma, Sparkles } from 'lucide-react';
+import { BookCopy, CheckCircle, BookOpen, Sigma, AlertTriangle } from 'lucide-react';
 import Spinner from '@/components/Spinner';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -51,21 +51,22 @@ export default function DashboardPage() {
   const {
     overallProgress,
     totalChapters,
-    remainingChapters,
     totalSubjects,
+    highPriorityTopics,
   } = useMemo(() => {
     if (!subjects || !chapters) {
-      return { overallProgress: 0, totalChapters: 0, remainingChapters: 0, totalSubjects: 0 };
+      return { overallProgress: 0, totalChapters: 0, totalSubjects: 0, highPriorityTopics: 0 };
     }
 
     const total = chapters.length;
     const completed = chapters.filter(c => c.status === 'Completed').length;
+    const highPriority = chapters.filter(c => c.priority === 'High' && c.status !== 'Completed').length;
     
     return {
       overallProgress: total > 0 ? (completed / total) * 100 : 0,
       totalChapters: total,
-      remainingChapters: total - completed,
       totalSubjects: subjects.length,
+      highPriorityTopics: highPriority,
     };
   }, [subjects, chapters]);
 
@@ -110,7 +111,7 @@ export default function DashboardPage() {
         <StatCard title="Total Subjects" value={totalSubjects} icon={BookCopy} />
         <StatCard title="Total Topics" value={totalChapters} icon={BookOpen} />
         <StatCard title="Completion Rate" value={`${overallProgress.toFixed(0)}%`} icon={CheckCircle}/>
-        <StatCard title="Pending Topics" value={remainingChapters} icon={BookOpen} />
+        <StatCard title="High Priority" value={highPriorityTopics} icon={AlertTriangle} description="Pending high-priority topics."/>
       </div>
       
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">

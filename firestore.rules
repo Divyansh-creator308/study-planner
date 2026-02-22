@@ -2,16 +2,24 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // For this lightweight identity system, we are not using Firebase Auth.
-    // These rules are permissive and rely on the client-side logic to
-    // only access data for the current studentId.
-    // In a production environment with sensitive data, a proper authentication
-    // and authorization system would be required.
     
-    // This rule allows read/write access to a student's document and all 
-    // of its subcollections (e.g., subjects, topics).
-    match /students/{path=**} {
+    // Rule for the students collection
+    match /students/{studentId} {
+      allow read, write: if true;
+    }
+    
+    // Rule for the subjects subcollection
+    match /students/{studentId}/subjects/{subjectId} {
+      allow read, write: if true;
+    }
+
+    // Rule for the topics subcollection
+    match /students/{studentId}/topics/{topicId} {
+      allow read, write: if true;
+    }
+
+    // Rule for the schedules subcollection
+    match /students/{studentId}/schedules/{scheduleId} {
       allow read, write: if true;
     }
   }
