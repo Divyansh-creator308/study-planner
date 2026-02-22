@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect, type FormEvent, useMemo } from 'react';
-import { useUser, useFirestore, useCollection } from '@/firebase';
-import { collection, query, where, onSnapshot, addDoc, doc, updateDoc, deleteDoc, Timestamp, orderBy } from 'firebase/firestore';
+import { useState, type FormEvent, useMemo } from 'react';
+import { useFirestore, useCollection } from '@/firebase';
+import { useStudent } from '@/hooks/use-student';
+import { collection, query, addDoc, doc, updateDoc, deleteDoc, Timestamp, orderBy } from 'firebase/firestore';
 import type { Todo } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -25,7 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from '@/components/ui/label';
 
-const AddTodoForm = ({ userId }: { userId: string }) => {
+const AddTodoForm = ({ studentId }: { studentId: string }) => {
     const [task, setTask] = useState('');
     const [deadline, setDeadline] = useState<Date | undefined>();
     const [open, setOpen] = useState(false);
@@ -40,8 +41,7 @@ const AddTodoForm = ({ userId }: { userId: string }) => {
         }
 
         try {
-            await addDoc(collection(firestore, 'todos'), {
-                userId,
+            await addDoc(collection(firestore, 'students', studentId, 'todos'), {
                 task,
                 deadline: Timestamp.fromDate(deadline),
                 completed: false,
@@ -103,26 +103,26 @@ const AddTodoForm = ({ userId }: { userId: string }) => {
 }
 
 export default function TodoPage() {
-    const { user } = useUser();
+    const { student } = useStudent();
     const firestore = useFirestore();
     const { toast } = useToast();
 
     const todosQuery = useMemo(() => {
-        if (!user || !firestore) return null;
-        return query(collection(firestore, 'todos'), where('userId', '==', user.uid), orderBy('deadline', 'asc'));
-    }, [user, firestore]);
+        if (!student || !firestore) return null;
+        return query(collection(firestore, 'students', student.id, 'todos'), orderBy('deadline', 'asc'));
+    }, [student, firestore]);
     
     const { data: todos } = useCollection<Todo>(todosQuery);
 
     const handleToggleTodo = async (todoId: string, completed: boolean) => {
-        if (!firestore) return;
-        const todoRef = doc(firestore, 'todos', todoId);
+        if (!firestore || !student) return;
+        const todoRef = doc(firestore, 'students', student.id, 'todos', todoId);
         await updateDoc(todoRef, { completed: !completed });
     };
 
     const handleDeleteTodo = async (todoId: string) => {
-        if (!firestore) return;
-        await deleteDoc(doc(firestore, 'todos', todoId));
+        if (!firestore || !student) return;
+        await deleteDoc(doc(firestore, 'students', student.id, 'todos', todoId));
         toast({ title: 'Task deleted' });
     };
 
@@ -130,7 +130,7 @@ export default function TodoPage() {
         <div className="flex flex-col gap-6">
             <div className="flex items-center justify-between">
                 <h1 className="text-2xl font-semibold">To-Do List</h1>
-                {user && <AddTodoForm userId={user.uid} />}
+                {student && <AddTodoForm studentId={student.id} />}
             </div>
 
             <Card>

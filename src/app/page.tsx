@@ -2,22 +2,22 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser } from '@/firebase';
+import { useStudent } from '@/hooks/use-student';
 import Spinner from '@/components/Spinner';
 
 export default function Home() {
-  const { user, isLoading: loading } = useUser();
+  const { student, isLoading } = useStudent();
   const router = useRouter();
 
   useEffect(() => {
-    if (!loading) {
-      if (user) {
+    if (!isLoading) {
+      if (student) {
         router.replace('/dashboard');
       } else {
         router.replace('/login');
       }
     }
-  }, [user, loading, router]);
+  }, [student, isLoading, router]);
 
   return (
     <div className="flex h-screen items-center justify-center bg-background">

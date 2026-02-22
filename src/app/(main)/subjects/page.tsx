@@ -1,8 +1,9 @@
 'use client';
 
-import { useState, useEffect, type FormEvent, useMemo } from 'react';
-import { useUser, useFirestore, useCollection } from '@/firebase';
-import { collection, query, where, addDoc, doc, updateDoc, deleteDoc, writeBatch, Timestamp, orderBy } from 'firebase/firestore';
+import { useState, type FormEvent, useMemo } from 'react';
+import { useFirestore, useCollection } from '@/firebase';
+import { useStudent } from '@/hooks/use-student';
+import { collection, query, addDoc, doc, updateDoc, deleteDoc, writeBatch, Timestamp, orderBy, where } from 'firebase/firestore';
 import type { Subject, Topic } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,7 +32,7 @@ import {
 } from "@/components/ui/select"
 
 
-const AddSubjectForm = ({ userId }: { userId: string }) => {
+const AddSubjectForm = ({ studentId }: { studentId: string }) => {
     const [subjectName, setSubjectName] = useState('');
     const [difficulty, setDifficulty] = useState<'Easy' | 'Medium' | 'Hard'>('Medium');
     const { toast } = useToast();
@@ -42,8 +43,7 @@ const AddSubjectForm = ({ userId }: { userId: string }) => {
         e.preventDefault();
         if (!subjectName.trim() || !firestore) return;
         try {
-            await addDoc(collection(firestore, 'subjects'), {
-                userId,
+            await addDoc(collection(firestore, 'students', studentId, 'subjects'), {
                 name: subjectName,
                 createdAt: Timestamp.now(),
                 topicCount: 0,
@@ -101,15 +101,15 @@ const AddSubjectForm = ({ userId }: { userId: string }) => {
 };
 
 
-const TopicList = ({ subject }: { subject: Subject }) => {
+const TopicList = ({ subject, studentId }: { subject: Subject, studentId: string }) => {
     const [newTopicName, setNewTopicName] = useState('');
     const { toast } = useToast();
     const firestore = useFirestore();
 
     const topicsQuery = useMemo(() => {
         if (!firestore) return null;
-        return query(collection(firestore, 'topics'), where('subjectId', '==', subject.id), orderBy('createdAt', 'asc'));
-    }, [firestore, subject.id]);
+        return query(collection(firestore, 'students', studentId, 'topics'), where('subjectId', '==', subject.id), orderBy('createdAt', 'asc'));
+    }, [firestore, studentId, subject.id]);
 
     const { data: topics } = useCollection<Topic>(topicsQuery);
 
@@ -118,9 +118,8 @@ const TopicList = ({ subject }: { subject: Subject }) => {
         if (!newTopicName.trim() || !firestore) return;
 
         const batch = writeBatch(firestore);
-        const topicRef = doc(collection(firestore, 'topics'));
+        const topicRef = doc(collection(firestore, 'students', studentId, 'topics'));
         batch.set(topicRef, {
-            userId: subject.userId,
             subjectId: subject.id,
             name: newTopicName,
             completed: false,
@@ -128,7 +127,7 @@ const TopicList = ({ subject }: { subject: Subject }) => {
             completedAt: null,
         });
 
-        const subjectRef = doc(firestore, 'subjects', subject.id);
+        const subjectRef = doc(firestore, 'students', studentId, 'subjects', subject.id);
         batch.update(subjectRef, {
             topicCount: subject.topicCount + 1,
         });
@@ -140,13 +139,13 @@ const TopicList = ({ subject }: { subject: Subject }) => {
     const handleToggleTopic = async (topic: Topic) => {
         if (!firestore) return;
         const batch = writeBatch(firestore);
-        const topicRef = doc(firestore, 'topics', topic.id);
+        const topicRef = doc(firestore, 'students', studentId, 'topics', topic.id);
         batch.update(topicRef, {
             completed: !topic.completed,
             completedAt: !topic.completed ? Timestamp.now() : null,
         });
 
-        const subjectRef = doc(firestore, 'subjects', subject.id);
+        const subjectRef = doc(firestore, 'students', studentId, 'subjects', subject.id);
         batch.update(subjectRef, {
             completedTopicCount: topic.completed ? subject.completedTopicCount - 1 : subject.completedTopicCount + 1,
         });
@@ -157,10 +156,10 @@ const TopicList = ({ subject }: { subject: Subject }) => {
     const handleDeleteTopic = async (topic: Topic) => {
         if (!firestore) return;
         const batch = writeBatch(firestore);
-        const topicRef = doc(firestore, 'topics', topic.id);
+        const topicRef = doc(firestore, 'students', studentId, 'topics', topic.id);
         batch.delete(topicRef);
         
-        const subjectRef = doc(firestore, 'subjects', subject.id);
+        const subjectRef = doc(firestore, 'students', studentId, 'subjects', subject.id);
         batch.update(subjectRef, {
            topicCount: subject.topicCount -1,
            completedTopicCount: topic.completed ? subject.completedTopicCount - 1 : subject.completedTopicCount,
@@ -207,23 +206,23 @@ const TopicList = ({ subject }: { subject: Subject }) => {
 
 
 export default function SubjectsPage() {
-    const { user } = useUser();
+    const { student } = useStudent();
     const firestore = useFirestore();
     const { toast } = useToast();
 
     const subjectsQuery = useMemo(() => {
-        if (!user || !firestore) return null;
-        return query(collection(firestore, 'subjects'), where('userId', '==', user.uid), orderBy('createdAt', 'desc'));
-    }, [user, firestore]);
+        if (!student || !firestore) return null;
+        return query(collection(firestore, 'students', student.id, 'subjects'), orderBy('createdAt', 'desc'));
+    }, [student, firestore]);
 
     const { data: subjects } = useCollection<Subject>(subjectsQuery);
 
     const handleDeleteSubject = async (subjectId: string, subjectName: string) => {
-        if (!firestore) return;
+        if (!firestore || !student) return;
         // This is a more complex operation - we need to delete the subject and all its topics.
         // For simplicity, we'll just delete the subject doc for now.
         // In a real app, use a Cloud Function to delete subcollections.
-        await deleteDoc(doc(firestore, 'subjects', subjectId));
+        await deleteDoc(doc(firestore, 'students', student.id, 'subjects', subjectId));
         toast({ title: "Success", description: `Subject "${subjectName}" deleted.` });
     };
 
@@ -231,7 +230,7 @@ export default function SubjectsPage() {
         <div className="flex flex-col gap-6">
             <div className="flex items-center justify-between">
                 <h1 className="text-2xl font-semibold">Subjects</h1>
-                {user && <AddSubjectForm userId={user.uid} />}
+                {student && <AddSubjectForm studentId={student.id} />}
             </div>
             
             <Card>
@@ -258,7 +257,7 @@ export default function SubjectsPage() {
                                             </div>
                                         </AccordionTrigger>
                                         <AccordionContent>
-                                            <TopicList subject={subject} />
+                                            {student && <TopicList subject={subject} studentId={student.id} />}
                                         </AccordionContent>
                                     </AccordionItem>
                                 );

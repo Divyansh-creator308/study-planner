@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Toaster } from '@/components/ui/toaster';
 import './globals.css';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
+import { StudentProvider } from '@/hooks/use-student';
 
 export const metadata: Metadata = {
   title: 'StudyMate AI',
@@ -25,7 +26,9 @@ export default function RootLayout({
       </head>
       <body className="font-body antialiased">
         <FirebaseClientProvider>
-          {children}
+          <StudentProvider>
+            {children}
+          </StudentProvider>
           <Toaster />
         </FirebaseClientProvider>
       </body>

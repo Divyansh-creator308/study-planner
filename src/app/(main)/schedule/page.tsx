@@ -1,12 +1,13 @@
 'use client';
 import { useState, useEffect, useMemo } from 'react';
-import { useUser, useFirestore, useCollection, useDoc } from '@/firebase';
-import { collection, query, where, doc, setDoc, Timestamp, orderBy } from 'firebase/firestore';
+import { useFirestore, useCollection, useDoc } from '@/firebase';
+import { useStudent } from '@/hooks/use-student';
+import { collection, query, doc, setDoc, Timestamp, orderBy } from 'firebase/firestore';
 import { useForm, Controller } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { generateStudySchedule } from '@/ai/flows/generate-study-schedule-flow';
-import type { Subject, Topic, StudyDay, StudySchedule } from '@/lib/types';
+import type { Subject, Topic, StudySchedule } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -29,7 +30,7 @@ const scheduleSchema = z.object({
 type ScheduleFormValues = z.infer<typeof scheduleSchema>;
 
 export default function SchedulePage() {
-    const { user } = useUser();
+    const { student } = useStudent();
     const firestore = useFirestore();
     const { toast } = useToast();
     const [isGenerating, setIsGenerating] = useState(false);
@@ -40,27 +41,27 @@ export default function SchedulePage() {
     });
 
     const subjectsQuery = useMemo(() => {
-        if (!user || !firestore) return null;
-        return query(collection(firestore, 'subjects'), where('userId', '==', user.uid), orderBy('name'));
-    }, [user, firestore]);
+        if (!student || !firestore) return null;
+        return query(collection(firestore, 'students', student.id, 'subjects'), orderBy('name'));
+    }, [student, firestore]);
     const { data: subjects } = useCollection<Subject>(subjectsQuery);
 
     const topicsQuery = useMemo(() => {
-        if (!user || !firestore) return null;
-        return query(collection(firestore, 'topics'), where('userId', '==', user.uid));
-    }, [user, firestore]);
+        if (!student || !firestore) return null;
+        return query(collection(firestore, 'students', student.id, 'topics'));
+    }, [student, firestore]);
     const { data: topics } = useCollection<Topic>(topicsQuery);
 
     const scheduleRef = useMemo(() => {
-        if (!user || !firestore) return null;
-        return doc(firestore, 'schedules', user.uid);
-    }, [user, firestore]);
+        if (!student || !firestore) return null;
+        return doc(firestore, 'students', student.id, 'schedule', 'main');
+    }, [student, firestore]);
     const { data: scheduleData, isLoading: scheduleLoading } = useDoc<StudySchedule>(scheduleRef);
     const schedule = scheduleData?.schedule;
 
 
     const handleGenerateSchedule = async (data: ScheduleFormValues) => {
-        if (!user || !firestore) return;
+        if (!student || !firestore) return;
         setIsGenerating(true);
 
         const selectedSubject = subjects?.find(s => s.id === data.subjectId);
@@ -86,7 +87,7 @@ export default function SchedulePage() {
                 dailyAvailableStudyHours: data.dailyHours,
             });
             
-            await setDoc(doc(firestore, 'schedules', user.uid), {
+            await setDoc(doc(firestore, 'students', student.id, 'schedule', 'main'), {
                 schedule: result,
                 createdAt: Timestamp.now(),
                 subjectId: data.subjectId,

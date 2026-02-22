@@ -8,9 +8,9 @@ import {
   Menu,
   GraduationCap
 } from 'lucide-react';
-import { useUser } from '@/firebase';
+import { useStudent } from '@/hooks/use-student';
 import { Logo } from '@/components/Logo';
-import { UserNav } from '@/components/UserNav';
+import { StudentNav } from '@/components/StudentNav';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
@@ -27,7 +27,7 @@ const navItems = [
 ];
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
-  const { user, isLoading: loading } = useUser();
+  const { student, isLoading: loading } = useStudent();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -35,7 +35,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     return <div className="flex h-screen items-center justify-center"><Spinner className="h-12 w-12" /></div>;
   }
 
-  if (!user) {
+  if (!student) {
     router.replace('/login');
     return null;
   }
@@ -100,7 +100,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
           <div className="w-full flex-1">
             {/* Can add a search bar here later */}
           </div>
-          <UserNav />
+          <StudentNav />
         </header>
         <main className="flex flex-1 flex-col gap-4 p-4 lg:gap-6 lg:p-6 bg-background">
           {children}

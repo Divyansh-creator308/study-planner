@@ -1,11 +1,11 @@
 'use client';
 
 import { useMemo } from 'react';
-import { useUser, useFirestore, useCollection } from '@/firebase';
-import { collection, query, where, orderBy, limit } from 'firebase/firestore';
+import { useFirestore, useCollection } from '@/firebase';
+import { useStudent } from '@/hooks/use-student';
+import { collection, query, orderBy, limit } from 'firebase/firestore';
 import type { Subject, Todo } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Progress } from '@/components/ui/progress';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { Checkbox } from '@/components/ui/checkbox';
 import { formatDistanceToNow, isPast } from 'date-fns';
@@ -14,18 +14,18 @@ import { cn } from '@/lib/utils';
 import Spinner from '@/components/Spinner';
 
 export default function DashboardPage() {
-  const { user } = useUser();
+  const { student } = useStudent();
   const firestore = useFirestore();
 
   const subjectsQuery = useMemo(() => {
-    if (!user || !firestore) return null;
-    return query(collection(firestore, 'subjects'), where('userId', '==', user.uid));
-  }, [user, firestore]);
+    if (!student || !firestore) return null;
+    return query(collection(firestore, 'students', student.id, 'subjects'));
+  }, [student, firestore]);
 
   const todosQuery = useMemo(() => {
-    if (!user || !firestore) return null;
-    return query(collection(firestore, 'todos'), where('userId', '==', user.uid), orderBy('deadline', 'asc'), limit(5));
-  }, [user, firestore]);
+    if (!student || !firestore) return null;
+    return query(collection(firestore, 'students', student.id, 'todos'), orderBy('deadline', 'asc'), limit(5));
+  }, [student, firestore]);
 
   const { data: subjects, isLoading: subjectsLoading } = useCollection<Subject>(subjectsQuery);
   const { data: todos, isLoading: todosLoading } = useCollection<Todo>(todosQuery);

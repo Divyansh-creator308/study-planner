@@ -1,14 +1,12 @@
 import type { Timestamp } from 'firebase/firestore';
 
-export interface UserProfile {
-  uid: string;
-  email: string | null;
-  displayName: string | null;
+export interface Student {
+  id: string;
+  name: string;
 }
 
 export interface Subject {
   id: string;
-  userId: string;
   name: string;
   createdAt: Timestamp;
   topicCount: number;
@@ -18,7 +16,6 @@ export interface Subject {
 
 export interface Topic {
   id: string;
-  userId: string;
   subjectId: string;
   name: string;
   completed: boolean;
@@ -28,7 +25,6 @@ export interface Topic {
 
 export interface Todo {
   id: string;
-  userId:string;
   task: string;
   deadline: Timestamp;
   completed: boolean;
@@ -42,8 +38,7 @@ export interface StudyDay {
 }
 
 export interface StudySchedule {
-  id: string; // userId
   schedule: StudyDay[];
   createdAt: Timestamp;
-  examDate: string;
+  subjectId: string;
 }

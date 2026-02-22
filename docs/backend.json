@@ -1,43 +1,42 @@
 {
   "entities": {
-    "UserProfile": {
-      "title": "User Profile",
-      "description": "Represents a user's public profile information.",
+    "Student": {
+      "title": "Student",
+      "description": "Represents a student in the system.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "description": "The user's unique ID." },
-        "email": { "type": "string", "format": "email", "description": "The user's email address." },
-        "displayName": { "type": "string", "description": "The user's display name." }
+        "id": { "type": "string", "description": "The student's unique identifier (e.g., roll number)." },
+        "name": { "type": "string", "description": "The student's name." }
       },
-      "required": ["uid"]
+      "required": ["id", "name"]
     },
     "Subject": {
       "title": "Subject", "type": "object",
       "properties": {
-        "userId": {"type": "string"}, "name": {"type": "string"},
+        "name": {"type": "string"},
         "createdAt": {"type": "string", "format": "date-time"},
         "topicCount": {"type": "number"}, "completedTopicCount": {"type": "number"},
         "difficulty": {"type": "string", "enum": ["Easy", "Medium", "Hard"]}
       },
-      "required": ["userId", "name", "createdAt", "topicCount", "completedTopicCount", "difficulty"]
+      "required": ["name", "createdAt", "topicCount", "completedTopicCount", "difficulty"]
     },
     "Topic": {
         "title": "Topic", "type": "object",
         "properties": {
-            "userId": {"type": "string"}, "subjectId": {"type": "string"}, "name": {"type": "string"},
+            "subjectId": {"type": "string"}, "name": {"type": "string"},
             "completed": {"type": "boolean"}, "createdAt": {"type": "string", "format": "date-time"},
             "completedAt": {"type": ["string", "null"], "format": "date-time"}
         },
-        "required": ["userId", "subjectId", "name", "completed", "createdAt"]
+        "required": ["subjectId", "name", "completed", "createdAt"]
     },
     "Todo": {
         "title": "Todo", "type": "object",
         "properties": {
-            "userId": {"type": "string"}, "task": {"type": "string"},
+            "task": {"type": "string"},
             "deadline": {"type": "string", "format": "date-time"}, "completed": {"type": "boolean"},
             "createdAt": {"type": "string", "format": "date-time"}
         },
-        "required": ["userId", "task", "deadline", "completed", "createdAt"]
+        "required": ["task", "deadline", "completed", "createdAt"]
     },
     "StudySchedule": {
         "title": "Study Schedule", "type": "object",
@@ -58,12 +57,12 @@
         "required": ["schedule", "createdAt", "subjectId"]
     }
   },
-  "auth": { "providers": ["email"] },
+  "auth": { "providers": [] },
   "firestore": {
-    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Stores user profile information." },
-    "/subjects/{subjectId}": { "schema": { "$ref": "#/entities/Subject" }, "description": "Collection of study subjects." },
-    "/topics/{topicId}": { "schema": { "$ref": "#/entities/Topic" }, "description": "Collection of topics within subjects." },
-    "/todos/{todoId}": { "schema": { "$ref": "#/entities/Todo" }, "description": "Collection of to-do items." },
-    "/schedules/{userId}": { "schema": { "$ref": "#/entities/StudySchedule" }, "description": "User's generated study schedule." }
+    "/students/{studentId}": { "schema": { "$ref": "#/entities/Student" }, "description": "Stores student profile information." },
+    "/students/{studentId}/subjects/{subjectId}": { "schema": { "$ref": "#/entities/Subject" }, "description": "Collection of study subjects for a student." },
+    "/students/{studentId}/topics/{topicId}": { "schema": { "$ref": "#/entities/Topic" }, "description": "Collection of topics for a student." },
+    "/students/{studentId}/todos/{todoId}": { "schema": { "$ref": "#/entities/Todo" }, "description": "Collection of to-do items for a student." },
+    "/students/{studentId}/schedule/main": { "schema": { "$ref": "#/entities/StudySchedule" }, "description": "Student's generated study schedule." }
   }
 }
