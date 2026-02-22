@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useStudent } from '@/hooks/use-student';
 import { useFirestore } from '@/firebase';
-import { doc, writeBatch, collection, query, getDocs, updateDoc } from 'firebase/firestore';
+import { doc, writeBatch, collection, query, getDocs, updateDoc, getDoc, setDoc } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,28 +12,69 @@ import { useToast } from '@/hooks/use-toast';
 import Spinner from '@/components/Spinner';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { User, Trash2 } from 'lucide-react';
+import type { Student } from '@/lib/types';
 
 export default function SettingsPage() {
-  const { student, updateStudent, logout } = useStudent();
+  const { student, updateStudent, logout, login } = useStudent();
   const firestore = useFirestore();
   const { toast } = useToast();
   
-  const [name, setName] = useState(student?.name || '');
+  const [nameInput, setNameInput] = useState(student?.name || '');
+  const [idInput, setIdInput] = useState(student?.id || '');
   const [isSaving, setIsSaving] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isIdChangeConfirmOpen, setIsIdChangeConfirmOpen] = useState(false);
+
+  const nameChanged = nameInput.trim() && nameInput.trim() !== student?.name;
+  const idChanged = idInput.trim() && idInput.trim() !== student?.id;
+  const canSave = (nameChanged || idChanged) && nameInput.trim() !== '' && idInput.trim() !== '';
+
+  const handleIdChange = async () => {
+    if (!firestore || !idChanged || !idInput.trim()) return;
+    setIsSaving(true);
+    try {
+        const newId = idInput.trim();
+        const studentRef = doc(firestore, 'students', newId);
+        const studentSnap = await getDoc(studentRef);
+
+        let studentDataToLogin: Student;
+
+        if (studentSnap.exists()) {
+            studentDataToLogin = { id: newId, ...studentSnap.data() } as Student;
+        } else {
+            studentDataToLogin = { id: newId, name: nameInput.trim() || 'New Student' };
+            await setDoc(studentRef, { name: studentDataToLogin.name });
+        }
+        
+        login(studentDataToLogin);
+        toast({ title: 'Student ID Changed', description: `Successfully switched to student ID: ${newId}` });
+
+    } catch (err) {
+        console.error("ID change failed:", err);
+        toast({ variant: "destructive", title: 'Error', description: 'An error occurred while changing the Student ID.' });
+    } finally {
+        setIsSaving(false);
+        setIsIdChangeConfirmOpen(false);
+    }
+  }
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!student || !firestore || !name.trim()) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Name cannot be empty.' });
+    if (!student || !firestore || !canSave) {
       return;
     }
+
+    if (idChanged) {
+        setIsIdChangeConfirmOpen(true);
+        return;
+    }
+    
     setIsSaving(true);
     try {
       const studentRef = doc(firestore, 'students', student.id);
-      await updateDoc(studentRef, { name: name.trim() });
+      await updateDoc(studentRef, { name: nameInput.trim() });
       
-      const updatedStudentData = { name: name.trim() };
+      const updatedStudentData = { name: nameInput.trim() };
       updateStudent(updatedStudentData);
       
       toast({ title: 'Success', description: 'Your name has been updated.' });
@@ -54,19 +95,15 @@ export default function SettingsPage() {
     try {
         const batch = writeBatch(firestore);
 
-        // Delete all topics
         const topicsSnapshot = await getDocs(query(collection(firestore, 'students', student.id, 'topics')));
         topicsSnapshot.forEach(topicDoc => batch.delete(topicDoc.ref));
         
-        // Delete all subjects
         const subjectsSnapshot = await getDocs(query(collection(firestore, 'students', student.id, 'subjects')));
         subjectsSnapshot.forEach(subjectDoc => batch.delete(subjectDoc.ref));
         
-        // Delete schedule
         const scheduleRef = doc(firestore, 'students', student.id, 'schedules', 'active');
         batch.delete(scheduleRef);
 
-        // Delete student document
         const studentRef = doc(firestore, 'students', student.id);
         batch.delete(studentRef);
 
@@ -86,52 +123,54 @@ export default function SettingsPage() {
 
 
   return (
-    <div className="mx-auto grid w-full max-w-4xl gap-6">
-      <div className="grid gap-4">
-          <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-          <p className="text-muted-foreground">Manage your account settings and preferences.</p>
-      </div>
-
-      <div className="grid gap-12">
-        {/* Profile Section */}
+    <>
+      <div className="mx-auto grid w-full max-w-4xl gap-6">
         <div className="grid gap-4">
-            <div className="flex items-center gap-3">
-                <User className="h-6 w-6" />
-                <h2 className="text-xl font-semibold">Profile</h2>
-            </div>
-            <Card>
-                <form onSubmit={handleSave}>
-                    <CardHeader>
-                        <CardTitle className="text-lg">Personal Information</CardTitle>
-                        <CardDescription>Update your name as it appears in the app.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="name">Full Name</Label>
-                            <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
-                        </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="studentId">Student ID</Label>
-                            <Input id="studentId" value={student?.id || ''} disabled />
-                        </div>
-                    </CardContent>
-                    <CardFooter className="border-t px-6 py-4">
-                        <Button type="submit" disabled={isSaving || name === student?.name}>
-                            {isSaving && <Spinner className="mr-2 h-4 w-4" />}
-                            Save Changes
-                        </Button>
-                    </CardFooter>
-                </form>
-            </Card>
+            <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
+            <p className="text-muted-foreground">Manage your account settings and preferences.</p>
         </div>
 
-        {/* Danger Zone Section */}
-        <div className="grid gap-4">
-            <div className="flex items-center gap-3">
-                <Trash2 className="h-6 w-6 text-destructive" />
-                <h2 className="text-xl font-semibold text-destructive">Danger Zone</h2>
-            </div>
-            <Card className="border-destructive">
+        <div className="grid gap-12">
+          {/* Profile Section */}
+          <div className="grid gap-4">
+              <div className="flex items-center gap-3">
+                  <User className="h-6 w-6" />
+                  <h2 className="text-xl font-semibold">Profile</h2>
+              </div>
+              <Card>
+                  <form onSubmit={handleSave}>
+                      <CardHeader>
+                          <CardTitle className="text-lg">Personal Information</CardTitle>
+                          <CardDescription>Update your personal details.</CardDescription>
+                      </CardHeader>
+                      <CardContent className="space-y-4">
+                          <div className="space-y-2">
+                              <Label htmlFor="name">Full Name</Label>
+                              <Input id="name" value={nameInput} onChange={(e) => setNameInput(e.target.value)} placeholder="Your name" />
+                          </div>
+                          <div className="space-y-2">
+                              <Label htmlFor="studentId">Student ID</Label>
+                              <Input id="studentId" value={idInput} onChange={(e) => setIdInput(e.target.value)} />
+                              <p className="text-xs text-muted-foreground">Changing your ID will log you into a new profile. Your current data will not be moved.</p>
+                          </div>
+                      </CardContent>
+                      <CardFooter className="border-t px-6 py-4">
+                          <Button type="submit" disabled={isSaving || !canSave}>
+                              {isSaving && <Spinner className="mr-2 h-4 w-4" />}
+                              Save Changes
+                          </Button>
+                      </CardFooter>
+                  </form>
+              </Card>
+          </div>
+
+          {/* Danger Zone Section */}
+          <div className="grid gap-4">
+              <div className="flex items-center gap-3">
+                  <Trash2 className="h-6 w-6 text-destructive" />
+                  <h2 className="text-xl font-semibold text-destructive">Danger Zone</h2>
+              </div>
+              <Card className="border-destructive">
                  <CardHeader>
                     <CardTitle className="text-lg">Delete Account</CardTitle>
                     <CardDescription>Permanently delete your account and all associated data. This action cannot be undone.</CardDescription>
@@ -164,9 +203,33 @@ export default function SettingsPage() {
                         </AlertDialogContent>
                     </AlertDialog>
                 </CardContent>
-            </Card>
+              </Card>
+          </div>
         </div>
       </div>
-    </div>
+
+      <AlertDialog open={isIdChangeConfirmOpen} onOpenChange={setIsIdChangeConfirmOpen}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Change Student ID?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    Changing your Student ID will log you into a different profile. 
+                    Your current study data (subjects, topics) will NOT be moved. 
+                    If the new ID doesn't exist, a new profile will be created. Are you sure you want to continue?
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setIsIdChangeConfirmOpen(false)}>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                    onClick={handleIdChange}
+                    disabled={isSaving}
+                >
+                {isSaving ? <Spinner className="mr-2 h-4 w-4" /> : null}
+                Yes, Change ID
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+  </>
   );
 }
