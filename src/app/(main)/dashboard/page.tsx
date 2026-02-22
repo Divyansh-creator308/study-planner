@@ -7,7 +7,7 @@ import { collection, query } from 'firebase/firestore';
 import type { Subject, Chapter } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend } from 'recharts';
-import { Book, CheckCircle, ListTodo, AlertTriangle, BookCopy, Sigma } from 'lucide-react';
+import { BookCopy, CheckCircle, ListTodo, AlertTriangle, BookOpen, Sigma } from 'lucide-react';
 import Spinner from '@/components/Spinner';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
@@ -16,7 +16,7 @@ import { useFirestore } from '@/firebase/provider';
 
 function StatCard({ title, value, icon: Icon, description }: { title: string, value: string | number, icon: React.ElementType, description?: string }) {
     return (
-        <Card className="transition-shadow hover:shadow-md">
+        <Card className="transition-shadow hover:shadow-lg">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                 <CardTitle className="text-sm font-medium">{title}</CardTitle>
                 <Icon className="h-5 w-5 text-muted-foreground" />
@@ -89,11 +89,15 @@ export default function DashboardPage() {
 
   const subjectProgressChartData = useMemo(() => {
     if (!subjects || !chapters) return [];
-    return subjects.map(subject => {
+    return subjects.map((subject, index) => {
       const subjectChapters = chapters.filter(c => c.subjectId === subject.id);
       const completedCount = subjectChapters.filter(c => c.status === 'Completed').length;
       const progress = subjectChapters.length > 0 ? (completedCount / subjectChapters.length) * 100 : 0;
-      return { name: subject.name, progress };
+      return { 
+          name: subject.name, 
+          progress,
+          fill: `hsl(var(--chart-${(index % 5) + 1}))`
+      };
     });
   }, [subjects, chapters]);
   
@@ -101,7 +105,7 @@ export default function DashboardPage() {
       { name: 'Completed', value: overallProgress },
       { name: 'Remaining', value: 100 - overallProgress },
   ], [overallProgress]);
-
+  
   const chapterStatusDistribution = useMemo(() => {
     if (!chapters) return [];
     const completed = chapters.filter(c => c.status === 'Completed').length;
@@ -113,7 +117,6 @@ export default function DashboardPage() {
       { name: 'Not Started', value: notStarted, fill: 'hsl(var(--muted))' },
     ];
   }, [chapters]);
-  
 
   if (loading) {
     return <div className="flex h-full items-center justify-center"><Spinner className="h-12 w-12" /></div>;
@@ -122,16 +125,16 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-col gap-6">
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <StatCard title="Overall Preparation" value={`${overallProgress.toFixed(0)}%`} icon={CheckCircle} description="Across all subjects" />
-        <StatCard title="Chapters Remaining" value={remainingChapters} icon={ListTodo} description={`Out of ${totalChapters} total`} />
-        <StatCard title="Weakest Subject" value={weakestSubject} icon={AlertTriangle} description="Focus on this area" />
-        <StatCard title="Total Subjects" value={totalSubjects} icon={BookCopy} description="Tracked subjects" />
+        <StatCard title="Total Subjects" value={totalSubjects} icon={BookCopy} />
+        <StatCard title="Total Topics" value={totalChapters} icon={BookOpen} />
+        <StatCard title="Completion Rate" value={`${overallProgress.toFixed(0)}%`} icon={CheckCircle}/>
+        <StatCard title="Pending Tasks" value={remainingChapters} icon={ListTodo} />
       </div>
       
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
-        <Card className="lg:col-span-3 transition-shadow hover:shadow-md">
+        <Card className="lg:col-span-3 transition-shadow hover:shadow-lg">
             <CardHeader>
-                <CardTitle>Subject-wise Progress</CardTitle>
+                <CardTitle>Study Progress</CardTitle>
                 <CardDescription>Your progress across different subjects.</CardDescription>
             </CardHeader>
             <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -150,12 +153,16 @@ export default function DashboardPage() {
                                     }}
                                     formatter={(value) => `${Number(value).toFixed(0)}%`}
                                 />
-                                <Bar dataKey="progress" fill="hsl(var(--primary))" radius={[0, 4, 4, 0]} background={{ fill: 'hsl(var(--secondary))', radius: 4 }} barSize={12} />
+                                <Bar dataKey="progress" radius={[0, 4, 4, 0]} background={{ fill: 'hsl(var(--secondary))', radius: 4 }} barSize={12}>
+                                  {subjectProgressChartData.map((entry) => (
+                                    <Cell key={`cell-${entry.name}`} fill={entry.fill} />
+                                  ))}
+                                </Bar>
                             </BarChart>
                         </ResponsiveContainer>
                      ) : (
                         <div className="flex h-[250px] flex-col gap-2 items-center justify-center text-center text-muted-foreground">
-                           <Book className="h-10 w-10"/>
+                           <BookCopy className="h-10 w-10"/>
                            <p className="font-medium">No subjects yet</p>
                            <p className="text-sm">Add a subject to start tracking your progress.</p>
                            <Button asChild variant="secondary" size="sm" className="mt-2">
@@ -167,8 +174,8 @@ export default function DashboardPage() {
                  <div className="md:col-span-1 flex flex-col items-center justify-center gap-2 border-t md:border-t-0 md:border-l pt-4 md:pt-0">
                      <ResponsiveContainer width="100%" height={150}>
                         <PieChart>
-                             <Pie data={overallChartData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={45} outerRadius={60} fill="hsl(var(--primary))" labelLine={false} startAngle={90} endAngle={450}>
-                                <Cell key="completed" fill="hsl(var(--primary))" />
+                             <Pie data={overallChartData} dataKey="value" nameKey="name" cx="50%" cy="50%" innerRadius={45} outerRadius={60} strokeWidth={2} startAngle={90} endAngle={450}>
+                                <Cell key="completed" fill="hsl(var(--primary))" stroke="hsl(var(--primary))" />
                                 <Cell key="remaining" fill="hsl(var(--secondary))" stroke="hsl(var(--border))"/>
                              </Pie>
                         </PieChart>
@@ -181,12 +188,10 @@ export default function DashboardPage() {
             </CardContent>
         </Card>
         
-        <Card className="lg:col-span-2 transition-shadow hover:shadow-md">
-          <CardHeader className="flex flex-row items-start justify-between">
-            <div>
-                <CardTitle>Analytics</CardTitle>
-                <CardDescription>Chapter Status Distribution</CardDescription>
-            </div>
+        <Card className="lg:col-span-2 transition-shadow hover:shadow-lg">
+          <CardHeader>
+            <CardTitle>Analytics</CardTitle>
+            <CardDescription>Chapter Status Distribution</CardDescription>
           </CardHeader>
           <CardContent>
              {(chapters?.length || 0) > 0 ? (

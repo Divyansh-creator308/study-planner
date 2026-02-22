@@ -27,17 +27,38 @@
             "name": {"type": "string"},
             "status": {"type": "string", "enum": ["Not Started", "In Progress", "Completed"]},
             "priority": {"type": "string", "enum": ["Low", "Medium", "High"]},
+            "difficulty": {"type": "string", "enum": ["Easy", "Medium", "Hard"]},
             "revisionCount": {"type": "number"},
             "lastStudied": {"type": ["string", "null"], "format": "date-time"},
             "createdAt": {"type": "string", "format": "date-time"}
         },
-        "required": ["subjectId", "name", "status", "priority", "revisionCount", "createdAt"]
+        "required": ["subjectId", "name", "status", "priority", "difficulty", "revisionCount", "createdAt"]
+    },
+    "Schedule": {
+        "title": "Study Schedule",
+        "type": "object",
+        "properties": {
+            "plan": {
+                "type": "array",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "date": {"type": "string"},
+                        "topics": {"type": "array", "items": {"type": "string"}},
+                        "estimatedHours": {"type": "number"}
+                    },
+                    "required": ["date", "topics", "estimatedHours"]
+                }
+            }
+        },
+        "required": ["plan"]
     }
   },
   "auth": { "providers": [] },
   "firestore": {
     "/students/{studentId}": { "schema": { "$ref": "#/entities/Student" }, "description": "Stores student profile information." },
     "/students/{studentId}/subjects/{subjectId}": { "schema": { "$ref": "#/entities/Subject" }, "description": "Collection of study subjects for a student." },
-    "/students/{studentId}/topics/{topicId}": { "schema": { "$ref": "#/entities/Chapter" }, "description": "Collection of chapters for a student's subject. The collection is named 'topics' for backward compatibility." }
+    "/students/{studentId}/topics/{topicId}": { "schema": { "$ref": "#/entities/Chapter" }, "description": "Collection of chapters for a student's subject." },
+    "/students/{studentId}/schedules/active": { "schema": { "$ref": "#/entities/Schedule" }, "description": "The active study schedule for a student." }
   }
 }

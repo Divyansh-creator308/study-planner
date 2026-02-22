@@ -3,14 +3,14 @@
 import { useState, type FormEvent, useMemo, useEffect } from 'react';
 import { useFirestore, useCollection } from '@/firebase';
 import { useStudent } from '@/hooks/use-student';
-import { collection, query, addDoc, doc, updateDoc, deleteDoc, writeBatch, Timestamp, orderBy, where, getDocs } from 'firebase/firestore';
-import type { Subject, Chapter, ChapterPriority, ChapterStatus } from '@/lib/types';
+import { collection, query, addDoc, doc, updateDoc, deleteDoc, writeBatch, Timestamp, where, getDocs, orderBy } from 'firebase/firestore';
+import type { Subject, Chapter, ChapterPriority, ChapterStatus, ChapterDifficulty } from '@/lib/types';
 import { studyMateSeedData, SeedSubject } from '@/lib/seed-data';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Progress } from '@/components/ui/progress';
-import { PlusCircle, Trash2, Edit, BookMarked, ChevronDown } from 'lucide-react';
+import { PlusCircle, Trash2, Edit, BookMarked, ChevronDown, BrainCircuit } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import Spinner from '@/components/Spinner';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
@@ -30,6 +30,11 @@ const AddSubjectForm = ({ studentId, existingSubjects }: { studentId: string, ex
     const { toast } = useToast();
     const [open, setOpen] = useState(false);
     const firestore = useFirestore();
+
+    const availableSubjects = useMemo(() => {
+        const existingNames = existingSubjects.map(s => s.name.toLowerCase());
+        return Object.entries(studyMateSeedData).filter(([key, subject]) => !existingNames.includes(subject.name.toLowerCase()));
+    }, [existingSubjects]);
 
     const handleSubmit = async (e: FormEvent) => {
         e.preventDefault();
@@ -64,6 +69,7 @@ const AddSubjectForm = ({ studentId, existingSubjects }: { studentId: string, ex
                     name: chapterName,
                     status: 'Not Started',
                     priority: 'Medium',
+                    difficulty: 'Medium',
                     revisionCount: 0,
                     lastStudied: null,
                     createdAt: Timestamp.now(),
@@ -105,22 +111,19 @@ const AddSubjectForm = ({ studentId, existingSubjects }: { studentId: string, ex
                     </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleSubmit} className="grid gap-4 py-4">
-                    <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="subject" className="text-right">Subject</Label>
-                         <Select onValueChange={setSelectedSubjectKey} value={selectedSubjectKey || ''}>
-                            <SelectTrigger id="subject" className="col-span-3">
-                                <SelectValue placeholder="Select a subject..." />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectGroup>
-                                    <SelectLabel>Predefined Subjects</SelectLabel>
-                                    {Object.entries(studyMateSeedData).map(([key, subject]) => (
-                                        <SelectItem key={key} value={key}>{subject.name}</SelectItem>
-                                    ))}
-                                </SelectGroup>
-                            </SelectContent>
-                        </Select>
-                    </div>
+                     <Select onValueChange={setSelectedSubjectKey} value={selectedSubjectKey || ''}>
+                        <SelectTrigger id="subject">
+                            <SelectValue placeholder="Select a subject..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectGroup>
+                                <SelectLabel>Predefined Subjects</SelectLabel>
+                                {availableSubjects.map(([key, subject]) => (
+                                    <SelectItem key={key} value={key}>{subject.name}</SelectItem>
+                                ))}
+                            </SelectGroup>
+                        </SelectContent>
+                    </Select>
                     
                     <DialogFooter>
                         <Button type="submit" disabled={isLoading || !selectedSubjectKey}>
@@ -134,27 +137,25 @@ const AddSubjectForm = ({ studentId, existingSubjects }: { studentId: string, ex
     );
 };
 
-const statusVariant: { [key in ChapterStatus]: 'default' | 'secondary' | 'outline' } = {
-    'Not Started': 'secondary',
-    'In Progress': 'default',
-    'Completed': 'outline'
-}
-
-const priorityVariant: { [key in ChapterPriority]: 'destructive' | 'default' | 'secondary' } = {
-    'High': 'destructive',
-    'Medium': 'default',
-    'Low': 'secondary'
+const statusVariant: { [key in ChapterStatus]: 'success' | 'warning' | 'outline' } = {
+    'Not Started': 'outline',
+    'In Progress': 'warning',
+    'Completed': 'success'
 }
 
 const ChapterItem = ({ chapter, onUpdate, onDelete }: { chapter: Chapter, onUpdate: (id: string, data: Partial<Chapter>) => void, onDelete: (id: string) => void }) => {
     
     const handleStatusChange = (checked: boolean) => {
         const newStatus = checked ? 'Completed' : 'Not Started';
-        onUpdate(chapter.id, { status: newStatus, lastStudied: Timestamp.now() });
+        onUpdate(chapter.id, { status: newStatus, lastStudied: newStatus === 'Completed' ? Timestamp.now() : null });
     };
 
     const handlePriorityChange = (priority: ChapterPriority) => {
         onUpdate(chapter.id, { priority });
+    };
+    
+    const handleDifficultyChange = (difficulty: ChapterDifficulty) => {
+        onUpdate(chapter.id, { difficulty });
     };
 
     const progress = chapter.status === 'Completed' ? 100 : chapter.status === 'In Progress' ? 50 : 0;
@@ -179,12 +180,12 @@ const ChapterItem = ({ chapter, onUpdate, onDelete }: { chapter: Chapter, onUpda
                 </div>
             </div>
             <div className="flex items-center gap-2 ml-4">
-                <Badge variant={statusVariant[chapter.status]} className="w-28 justify-center hidden sm:flex">{chapter.status}</Badge>
+                 <Badge variant={statusVariant[chapter.status]} className="w-28 justify-center hidden sm:flex">{chapter.status}</Badge>
 
                 <Popover>
                     <PopoverTrigger asChild>
                          <Button variant="outline" size="sm" className="w-28 justify-between">
-                            {chapter.priority}
+                            {chapter.priority} Priority
                             <ChevronDown className="h-4 w-4 opacity-50"/>
                         </Button>
                     </PopoverTrigger>
@@ -195,6 +196,28 @@ const ChapterItem = ({ chapter, onUpdate, onDelete }: { chapter: Chapter, onUpda
                                     {(['High', 'Medium', 'Low'] as ChapterPriority[]).map(p => (
                                         <CommandItem key={p} onSelect={() => handlePriorityChange(p)}>
                                             {p}
+                                        </CommandItem>
+                                    ))}
+                                </CommandGroup>
+                            </CommandList>
+                        </Command>
+                    </PopoverContent>
+                </Popover>
+                
+                <Popover>
+                    <PopoverTrigger asChild>
+                         <Button variant="outline" size="sm" className="w-28 justify-between">
+                            {chapter.difficulty}
+                            <ChevronDown className="h-4 w-4 opacity-50"/>
+                        </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-32 p-0">
+                        <Command>
+                            <CommandList>
+                                <CommandGroup>
+                                    {(['Hard', 'Medium', 'Easy'] as ChapterDifficulty[]).map(d => (
+                                        <CommandItem key={d} onSelect={() => handleDifficultyChange(d)}>
+                                            {d}
                                         </CommandItem>
                                     ))}
                                 </CommandGroup>
@@ -255,6 +278,7 @@ export default function SubjectsPage() {
     }, [subjects, activeSubjectId]);
 
     const activeSubject = useMemo(() => subjects?.find(s => s.id === activeSubjectId), [subjects, activeSubjectId]);
+    
     const { progress, inProgressCount, notStartedCount, coveragePhase } = useMemo(() => {
         if (!chapters || !activeSubject) return { progress: 0, inProgressCount: 0, notStartedCount: 0, coveragePhase: 'Foundation' };
         const completed = chapters.filter(c => c.status === 'Completed').length;
@@ -271,7 +295,7 @@ export default function SubjectsPage() {
 
     const filteredChapters = useMemo(() => {
         if (!chapters) return [];
-        let sortedChapters = [...chapters].sort((a, b) => a.createdAt.toMillis() - b.createdAt.toMillis());
+        let sortedChapters = [...chapters].sort((a, b) => a.createdAt.toDate().getTime() - b.createdAt.toDate().getTime());
 
         if (filter === 'All') return sortedChapters;
         if (filter === 'High Priority') return sortedChapters.filter(c => c.priority === 'High' && c.status !== 'Completed');
@@ -283,7 +307,6 @@ export default function SubjectsPage() {
         const chapterRef = doc(firestore, 'students', student.id, 'topics', chapterId);
         await updateDoc(chapterRef, data);
 
-        // Update subject counts if status changed
         if (data.status) {
             const subjectRef = doc(firestore, 'students', student.id, 'subjects', activeSubjectId);
             const chaptersSnapshot = await getDocs(query(collection(firestore, 'students', student.id, 'topics'), where('subjectId', '==', activeSubjectId)));
@@ -323,7 +346,7 @@ export default function SubjectsPage() {
             
             await batch.commit();
             toast({ title: "Success", description: `Subject and all its chapters have been deleted.` });
-            setActiveSubjectId(null);
+            setActiveSubjectId(subjects && subjects.length > 1 ? subjects.filter(s => s.id !== activeSubjectId)[0].id : null);
         } catch (error) {
             console.error("Error deleting subject:", error);
             toast({ variant: "destructive", title: "Error", description: "Could not delete subject." });
@@ -338,17 +361,16 @@ export default function SubjectsPage() {
         <div className="flex flex-col gap-6">
             <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
-                    <h1 className="text-2xl font-semibold">Subjects</h1>
-                    {subjects && subjects.length > 0 && (
+                    {subjects && subjects.length > 0 ? (
                          <Select onValueChange={setActiveSubjectId} value={activeSubjectId || ''}>
-                            <SelectTrigger className="w-[280px]">
+                            <SelectTrigger className="w-[280px] text-lg font-semibold h-11">
                                 <SelectValue placeholder="Select a subject..." />
                             </SelectTrigger>
                             <SelectContent>
                                 {subjects.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
                             </SelectContent>
                         </Select>
-                    )}
+                    ): <h1 className="text-2xl font-semibold">Subjects</h1>}
                 </div>
                 {student && <AddSubjectForm studentId={student.id} existingSubjects={subjects || []} />}
             </div>
@@ -413,10 +435,10 @@ export default function SubjectsPage() {
                 </CardContent>
             </Card>
             ) : (
-             <div className="text-center text-muted-foreground p-8 flex flex-col items-center border rounded-lg h-96 justify-center">
-                <BookMarked className="h-16 w-16 text-muted-foreground/50 mb-4" />
-                <p className="mb-2 font-semibold text-lg">No subjects added yet</p>
-                <p className="mb-4 text-sm">Add a predefined subject to get started on your study journey.</p>
+             <div className="text-center text-muted-foreground p-8 flex flex-col items-center border rounded-lg h-96 justify-center bg-card">
+                <BrainCircuit className="h-16 w-16 text-muted-foreground/50 mb-4" />
+                <p className="mb-2 font-semibold text-lg">Add a subject to get started</p>
+                <p className="mb-4 text-sm max-w-xs">Choose from predefined subjects like Mathematics, Science, and more to automatically populate your study plan.</p>
                 {student && <AddSubjectForm studentId={student.id} existingSubjects={subjects || []} />}
             </div>
             )}

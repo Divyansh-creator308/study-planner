@@ -1,6 +1,6 @@
 'use client';
 import { useState, useMemo } from 'react';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Calendar } from '@/components/ui/calendar';
@@ -12,7 +12,7 @@ import { CalendarIcon, Loader2, Sparkles, Wand2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useCollection, useFirestore } from '@/firebase';
 import { useStudent } from '@/hooks/use-student';
-import { collection, query } from 'firebase/firestore';
+import { collection, query, doc, setDoc, Timestamp } from 'firebase/firestore';
 import type { Chapter } from '@/lib/types';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -51,7 +51,9 @@ export default function SchedulePage() {
   });
 
   const remainingTopics = useMemo(() => {
-    return chapters?.filter(c => c.status !== 'Completed').map(c => c.name) || [];
+    return chapters
+      ?.filter(c => c.status !== 'Completed')
+      .map(c => ({ name: c.name, priority: c.priority, difficulty: c.difficulty })) || [];
   }, [chapters]);
 
   async function onSubmit(data: ScheduleFormValues) {
@@ -62,6 +64,7 @@ export default function SchedulePage() {
       });
       return;
     }
+    if (!firestore || !student) return;
 
     setIsLoading(true);
     setSchedule(null);
@@ -73,6 +76,10 @@ export default function SchedulePage() {
         remainingTopics: remainingTopics,
         subjectDifficulty: 'Medium', // Defaulting for simplicity
       });
+      
+      const scheduleRef = doc(firestore, 'students', student.id, 'schedules', 'active');
+      await setDoc(scheduleRef, { plan: generatedSchedule });
+
       setSchedule(generatedSchedule);
       toast({
         title: 'Schedule Generated!',
@@ -93,7 +100,7 @@ export default function SchedulePage() {
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       <div className="lg:col-span-1">
-        <Card>
+        <Card className="shadow-sm">
           <CardHeader>
             <CardTitle>Create AI Study Plan</CardTitle>
             <CardDescription>Tell the AI your goals, and it will generate a personalized schedule.</CardDescription>
@@ -158,7 +165,7 @@ export default function SchedulePage() {
                     )}
                   />
 
-                  <Button type="submit" className="w-full" disabled={isLoading}>
+                  <Button type="submit" className="w-full" disabled={isLoading || remainingTopics.length === 0}>
                     {isLoading ? (
                       <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     ) : (
@@ -166,6 +173,7 @@ export default function SchedulePage() {
                     )}
                     Generate Schedule
                   </Button>
+                  {remainingTopics.length === 0 && <p className="text-sm text-center text-muted-foreground">You've completed all topics!</p>}
                 </form>
               </Form>
             )}
@@ -174,7 +182,7 @@ export default function SchedulePage() {
       </div>
 
       <div className="lg:col-span-2">
-        <Card className="min-h-[500px]">
+        <Card className="min-h-[500px] shadow-sm">
           <CardHeader>
             <CardTitle>Your Study Plan</CardTitle>
             <CardDescription>The generated schedule will appear below.</CardDescription>
@@ -184,15 +192,15 @@ export default function SchedulePage() {
                 <div className="flex flex-col items-center justify-center text-center text-muted-foreground py-20">
                     <Sparkles className="h-12 w-12 mb-4 animate-pulse text-primary"/>
                     <p className="font-medium">AI is crafting your plan...</p>
-                    <p className="text-sm max-w-xs mx-auto">Please wait a moment.</p>
+                    <p className="text-sm max-w-xs mx-auto">Please wait a moment while we create a balanced and effective schedule for you.</p>
                 </div>
             ) : schedule ? (
               <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
-                {schedule.map((day) => (
-                  <div key={day.date} className="p-4 border rounded-lg">
+                {schedule.map((day, index) => (
+                  <div key={index} className="p-4 border rounded-lg bg-card hover:border-primary/50">
                     <div className="flex justify-between items-center">
-                        <h3 className="font-semibold">{format(new Date(day.date), 'EEEE, MMMM d')}</h3>
-                        <p className="text-sm text-muted-foreground">{day.estimatedHours} hrs</p>
+                        <h3 className="font-semibold text-primary">{format(new Date(day.date.replace(/-/g, '/')), 'EEEE, MMMM d')}</h3>
+                        <p className="text-sm font-medium text-muted-foreground">{day.estimatedHours} hrs</p>
                     </div>
                     <ul className="mt-2 list-disc list-inside text-sm text-muted-foreground space-y-1">
                         {day.topics.map(topic => <li key={topic}>{topic}</li>)}
