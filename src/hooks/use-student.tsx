@@ -8,6 +8,7 @@ interface StudentContextValue {
   student: Student | null;
   isLoading: boolean;
   login: (student: Student) => void;
+  updateStudent: (studentData: Partial<Student>) => void;
   logout: () => void;
 }
 
@@ -37,6 +38,15 @@ export function StudentProvider({ children }: { children: ReactNode }) {
     router.push('/dashboard');
   }, [router]);
 
+  const updateStudent = useCallback((studentData: Partial<Student>) => {
+    setStudent(prevStudent => {
+      if (!prevStudent) return null;
+      const newStudent = { ...prevStudent, ...studentData };
+      localStorage.setItem('student', JSON.stringify(newStudent));
+      return newStudent;
+    });
+  }, []);
+
   const logout = useCallback(() => {
     localStorage.removeItem('student');
     setStudent(null);
@@ -44,7 +54,7 @@ export function StudentProvider({ children }: { children: ReactNode }) {
   }, [router]);
 
   return (
-    <StudentContext.Provider value={{ student, isLoading, login, logout }}>
+    <StudentContext.Provider value={{ student, isLoading, login, logout, updateStudent }}>
       {children}
     </StudentContext.Provider>
   );
