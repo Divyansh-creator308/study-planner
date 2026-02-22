@@ -143,11 +143,13 @@ export default function DashboardPage() {
                             </BarChart>
                         </ResponsiveContainer>
                      ) : (
-                        <div className="flex h-[250px] flex-col gap-2 items-center justify-center text-center text-muted-foreground">
-                           <BookCopy className="h-10 w-10"/>
-                           <p className="font-medium">No subjects yet</p>
-                           <p className="text-sm">Add a subject to start tracking your progress.</p>
-                           <Button asChild variant="secondary" size="sm" className="mt-2">
+                        <div className="flex h-[250px] flex-col gap-3 items-center justify-center text-center text-muted-foreground bg-secondary/50 rounded-lg">
+                           <div className="rounded-full bg-primary/10 p-3">
+                             <BookCopy className="h-8 w-8 text-primary"/>
+                           </div>
+                           <p className="font-medium text-lg">No Subjects Added</p>
+                           <p className="text-sm max-w-xs mx-auto">Get started by adding your first subject and its chapters to begin tracking your study progress.</p>
+                           <Button asChild variant="default" size="sm" className="mt-2">
                                 <Link href="/subjects">Add Subject</Link>
                            </Button>
                         </div>
@@ -196,10 +198,12 @@ export default function DashboardPage() {
                     </PieChart>
                 </ResponsiveContainer>
               ) : (
-                <div className="flex flex-col items-center justify-center text-center text-muted-foreground h-[250px]">
-                    <Sigma className="h-12 w-12 mb-4"/>
-                    <p className="font-medium">No data for analytics</p>
-                    <p className="text-sm">Start completing chapters to see insights.</p>
+                <div className="flex flex-col items-center justify-center text-center text-muted-foreground h-[250px] bg-secondary/50 rounded-lg">
+                    <div className="rounded-full bg-primary/10 p-3">
+                        <Sigma className="h-8 w-8 text-primary"/>
+                    </div>
+                    <p className="font-medium text-lg mt-3">No Data for Analytics</p>
+                    <p className="text-sm max-w-xs mx-auto">Start completing chapters and get insights into your study patterns.</p>
                 </div>
               )}
           </CardContent>
