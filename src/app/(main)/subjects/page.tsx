@@ -5,14 +5,16 @@ import { useFirestore, useCollection } from '@/firebase';
 import { useStudent } from '@/hooks/use-student';
 import { collection, query, addDoc, doc, updateDoc, deleteDoc, writeBatch, Timestamp, orderBy, where, getDocs } from 'firebase/firestore';
 import type { Subject, Topic } from '@/lib/types';
+import { studyMateSeedData, SeedSubject } from '@/lib/seed-data';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Progress } from '@/components/ui/progress';
-import { PlusCircle, Trash2, Edit } from 'lucide-react';
+import { PlusCircle, Trash2, Edit, BookMarked } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import Spinner from '@/components/Spinner';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -38,40 +40,107 @@ import {
   Select,
   SelectContent,
   SelectItem,
+  SelectGroup,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
 
 
-const AddSubjectForm = ({ studentId }: { studentId: string }) => {
-    const [subjectName, setSubjectName] = useState('');
-    const [difficulty, setDifficulty] = useState<'Easy' | 'Medium' | 'Hard'>('Medium');
+const AddSubjectForm = ({ studentId, existingSubjects }: { studentId: string, existingSubjects: Subject[] }) => {
+    const [customSubjectName, setCustomSubjectName] = useState('');
+    const [customDifficulty, setCustomDifficulty] = useState<'Easy' | 'Medium' | 'Hard'>('Medium');
+    const [selectedSubjectKey, setSelectedSubjectKey] = useState<string | null>(null);
+    const [isLoading, setIsLoading] = useState(false);
     const { toast } = useToast();
     const [open, setOpen] = useState(false);
     const firestore = useFirestore();
 
     const handleSubmit = async (e: FormEvent) => {
         e.preventDefault();
-        if (!subjectName.trim() || !firestore) return;
+        if (!firestore || !selectedSubjectKey) {
+            toast({ variant: "destructive", title: "Error", description: "Please select a subject." });
+            return;
+        }
+        setIsLoading(true);
+
         try {
-            await addDoc(collection(firestore, 'students', studentId, 'subjects'), {
-                name: subjectName,
-                createdAt: Timestamp.now(),
-                topicCount: 0,
-                completedTopicCount: 0,
-                difficulty,
-            });
-            setSubjectName('');
-            setDifficulty('Medium');
-            toast({ title: "Success", description: "Subject added." });
+            if (selectedSubjectKey === 'custom') {
+                if (!customSubjectName.trim()) {
+                    toast({ variant: "destructive", title: "Error", description: "Please enter a name for your custom subject." });
+                    return;
+                }
+                // Check if custom subject already exists
+                if (existingSubjects.some(s => s.name.toLowerCase() === customSubjectName.toLowerCase())) {
+                    toast({ variant: "destructive", title: "Subject Exists", description: `You have already added "${customSubjectName}".` });
+                    return;
+                }
+                await addDoc(collection(firestore, 'students', studentId, 'subjects'), {
+                    name: customSubjectName,
+                    createdAt: Timestamp.now(),
+                    topicCount: 0,
+                    completedTopicCount: 0,
+                    difficulty: customDifficulty,
+                });
+                toast({ title: "Success", description: "Custom subject added." });
+                setCustomSubjectName('');
+                setCustomDifficulty('Medium');
+            } else {
+                const subjectData = (studyMateSeedData as Record<string, SeedSubject>)[selectedSubjectKey];
+                // Check if predefined subject already exists
+                 if (existingSubjects.some(s => s.name.toLowerCase() === subjectData.name.toLowerCase())) {
+                    toast({ variant: "destructive", title: "Subject Exists", description: `You have already added "${subjectData.name}".` });
+                    return;
+                }
+
+                const batch = writeBatch(firestore);
+                const subjectRef = doc(collection(firestore, 'students', studentId, 'subjects'));
+                const totalTopics = subjectData.topics.length;
+                
+                batch.set(subjectRef, {
+                    name: subjectData.name,
+                    difficulty: subjectData.difficulty,
+                    topicCount: totalTopics,
+                    completedTopicCount: 0,
+                    createdAt: Timestamp.now(),
+                });
+
+                const topicsCollectionRef = collection(firestore, 'students', studentId, 'topics');
+                subjectData.topics.forEach(topicName => {
+                    const topicRef = doc(topicsCollectionRef);
+                    batch.set(topicRef, {
+                        subjectId: subjectRef.id,
+                        name: topicName,
+                        completed: false,
+                        createdAt: Timestamp.now(),
+                        completedAt: null,
+                    });
+                });
+
+                await batch.commit();
+                toast({ title: "Success", description: `Added "${subjectData.name}" and its ${totalTopics} topics.` });
+            }
+            setSelectedSubjectKey(null);
             setOpen(false);
         } catch (error) {
+            console.error(error);
             toast({ variant: "destructive", title: "Error", description: "Could not add subject." });
+        } finally {
+            setIsLoading(false);
         }
     };
+    
+    const handleOpenChange = (isOpen: boolean) => {
+        if (!isOpen) {
+            setSelectedSubjectKey(null);
+            setCustomSubjectName('');
+            setCustomDifficulty('Medium');
+        }
+        setOpen(isOpen);
+    }
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogTrigger asChild>
                 <Button>
                     <PlusCircle className="mr-2 h-4 w-4" /> Add Subject
@@ -81,29 +150,58 @@ const AddSubjectForm = ({ studentId }: { studentId: string }) => {
                 <DialogHeader>
                     <DialogTitle>Add New Subject</DialogTitle>
                     <DialogDescription>
-                        What new subject are you taking on?
+                        Choose a predefined subject or create your own.
                     </DialogDescription>
                 </DialogHeader>
                 <form onSubmit={handleSubmit} className="grid gap-4 py-4">
                     <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="name" className="text-right">Name</Label>
-                        <Input id="name" value={subjectName} onChange={e => setSubjectName(e.target.value)} className="col-span-3" placeholder="e.g. Quantum Physics" />
-                    </div>
-                     <div className="grid grid-cols-4 items-center gap-4">
-                        <Label htmlFor="difficulty" className="text-right">Difficulty</Label>
-                         <Select onValueChange={(value: 'Easy' | 'Medium' | 'Hard') => setDifficulty(value)} defaultValue={difficulty}>
-                            <SelectTrigger className="col-span-3">
-                                <SelectValue placeholder="Select difficulty" />
+                        <Label htmlFor="subject" className="text-right">Subject</Label>
+                         <Select onValueChange={setSelectedSubjectKey} value={selectedSubjectKey || ''}>
+                            <SelectTrigger id="subject" className="col-span-3">
+                                <SelectValue placeholder="Select a subject..." />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="Easy">Easy</SelectItem>
-                                <SelectItem value="Medium">Medium</SelectItem>
-                                <SelectItem value="Hard">Hard</SelectItem>
+                                <SelectGroup>
+                                    <SelectLabel>Predefined Subjects</SelectLabel>
+                                    {Object.entries(studyMateSeedData).map(([key, subject]) => (
+                                        <SelectItem key={key} value={key}>{subject.name}</SelectItem>
+                                    ))}
+                                </SelectGroup>
+                                 <SelectGroup>
+                                     <SelectLabel>Or</SelectLabel>
+                                     <SelectItem value="custom">Create Custom Subject</SelectItem>
+                                 </SelectGroup>
                             </SelectContent>
                         </Select>
                     </div>
+
+                    {selectedSubjectKey === 'custom' && (
+                        <>
+                           <div className="grid grid-cols-4 items-center gap-4">
+                                <Label htmlFor="name" className="text-right">Name</Label>
+                                <Input id="name" value={customSubjectName} onChange={e => setCustomSubjectName(e.target.value)} className="col-span-3" placeholder="e.g. Quantum Physics" />
+                            </div>
+                             <div className="grid grid-cols-4 items-center gap-4">
+                                <Label htmlFor="difficulty" className="text-right">Difficulty</Label>
+                                 <Select onValueChange={(value: 'Easy' | 'Medium' | 'Hard') => setCustomDifficulty(value)} defaultValue={customDifficulty}>
+                                    <SelectTrigger className="col-span-3">
+                                        <SelectValue placeholder="Select difficulty" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="Easy">Easy</SelectItem>
+                                        <SelectItem value="Medium">Medium</SelectItem>
+                                        <SelectItem value="Hard">Hard</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </>
+                    )}
+                    
                     <DialogFooter>
-                        <Button type="submit">Add Subject</Button>
+                        <Button type="submit" disabled={isLoading || !selectedSubjectKey}>
+                            {isLoading && <Spinner className="mr-2 h-4 w-4 animate-spin" />}
+                            Add Subject
+                        </Button>
                     </DialogFooter>
                 </form>
             </DialogContent>
@@ -368,13 +466,13 @@ export default function SubjectsPage() {
         return query(collection(firestore, 'students', student.id, 'subjects'), orderBy('createdAt', 'desc'));
     }, [student, firestore]);
 
-    const { data: subjects } = useCollection<Subject>(subjectsQuery);
+    const { data: subjects, isLoading } = useCollection<Subject>(subjectsQuery);
 
     return (
         <div className="flex flex-col gap-6">
             <div className="flex items-center justify-between">
                 <h1 className="text-2xl font-semibold">Subjects</h1>
-                {student && <AddSubjectForm studentId={student.id} />}
+                {student && <AddSubjectForm studentId={student.id} existingSubjects={subjects || []} />}
             </div>
             
             <Card>
@@ -383,7 +481,8 @@ export default function SubjectsPage() {
                     <CardDescription>Manage your subjects and topics here.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    {subjects && subjects.length > 0 ? (
+                    {isLoading ? <div className="flex justify-center items-center h-40"><Spinner /></div> : 
+                    subjects && subjects.length > 0 ? (
                         <Accordion type="single" collapsible className="w-full">
                             {subjects.map(subject => {
                                 const progress = subject.topicCount > 0 ? (subject.completedTopicCount / subject.topicCount) * 100 : 0;
@@ -414,9 +513,11 @@ export default function SubjectsPage() {
                             })}
                         </Accordion>
                     ) : (
-                        <div className="text-center text-muted-foreground p-8">
-                            <p className="mb-4">You haven't added any subjects yet. Add one to get started!</p>
-                             {student && <AddSubjectForm studentId={student.id} />}
+                        <div className="text-center text-muted-foreground p-8 flex flex-col items-center">
+                            <BookMarked className="h-16 w-16 text-muted-foreground/50 mb-4" />
+                            <p className="mb-2 font-semibold">No subjects added yet</p>
+                            <p className="mb-4 text-sm">Add a predefined subject or create your own to get started.</p>
+                             {student && <AddSubjectForm studentId={student.id} existingSubjects={subjects || []} />}
                         </div>
                     )}
                 </CardContent>

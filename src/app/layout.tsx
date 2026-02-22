@@ -3,6 +3,7 @@ import { Toaster } from '@/components/ui/toaster';
 import './globals.css';
 import { FirebaseClientProvider } from '@/firebase/client-provider';
 import { StudentProvider } from '@/hooks/use-student';
+import { ThemeProvider } from '@/components/theme-provider';
 
 export const metadata: Metadata = {
   title: 'StudyMate AI',
@@ -25,12 +26,19 @@ export default function RootLayout({
         />
       </head>
       <body className="font-body antialiased">
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="system"
+          enableSystem
+          disableTransitionOnChange
+        >
           <FirebaseClientProvider>
             <StudentProvider>
               {children}
               <Toaster />
             </StudentProvider>
           </FirebaseClientProvider>
+        </ThemeProvider>
       </body>
     </html>
   );
